@@ -88,3 +88,6 @@ export * from './contracts/console/console-host';
 // which section is active without core naming a feature.
 export * from './interceptors/section.interceptor';
 export * from './section/current-section.port';
+
+// -- Floating menus: one open in the whole app ----------------------------------
+export * from './floating/floating-menus.service';

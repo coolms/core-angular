@@ -9,7 +9,16 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.9 - 2026-11-30
+
+### Added
+
+- `FloatingMenus`: one floating menu open in the whole app at a time. A floating element (a dropdown, a picker's
+  results, a menu) claims it while open, and opening another closes it without moving the focus. `track(open, close)`
+  follows an open state from an injection context and releases on destroy; `claim(close)` and `release(close)` serve
+  code without one.
+
+### Changed
 
 - The elevation state's ended reasons include `factor_reset`: the person's second factor was reset on the server, which ends every live elevation they hold (`ElevationEndedReason`).
 - `NaviGraphService` runs the shared condition cases (design tokens' `contract/conditions.json` at v0.28.0, pinned beside its spec with its origin): every case through the evaluator, unchanged. The `cn` operator (a list holding the value, strictly equal, never a substring); an `and` or `or` whose value is not a list never holds, as an unknown operator does not.

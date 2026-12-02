@@ -144,7 +144,8 @@ describe('UserPreferencesService', () => {
             expect(sent()).withContext('not before 5 s').toEqual([]);
             tick(1);
             const again = http.expectOne(URL);
-            expect(again.request.body).toEqual({ uiPrefs: { terminal: { height: 300 } } });
+            expect(withoutAt((again.request.body as { uiPrefs: Record<string, unknown> }).uiPrefs)).toEqual({ terminal: { height: 300 } });
+            expect(Object.keys((again.request.body as { uiPrefs: { _at: object } }).uiPrefs._at)).withContext('its time goes again with it').toEqual(['terminal']);
             again.flush({});
             tick(600_000);
             expect(sent()).withContext('nothing more after the success').toEqual([]);
@@ -173,7 +174,8 @@ describe('UserPreferencesService', () => {
             prefs.setPanelState('left', 280, false);
             tick(2000);
             const next = http.expectOne(URL);
-            expect(next.request.body).toEqual({ uiPrefs: { terminal: { height: 300 }, panel: { left: { width: 280, collapsed: false } } } });
+            expect(withoutAt((next.request.body as { uiPrefs: Record<string, unknown> }).uiPrefs)).toEqual({ terminal: { height: 300 }, panel: { left: { width: 280, collapsed: false } } });
+            expect(Object.keys((next.request.body as { uiPrefs: { _at: object } }).uiPrefs._at).sort()).withContext('both times go').toEqual(['panel', 'terminal']);
             next.flush({});
             tick(600_000);
             expect(sent()).withContext('the scheduled try again went with it').toEqual([]);

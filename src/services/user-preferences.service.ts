@@ -139,8 +139,14 @@ export class UserPreferencesService {
         for (const id of changed) {
             this.pending.set(id, all[id] ?? {});
         }
-        this.pending.set(this.CHANGED_AT, Object.fromEntries(changed.map((id) => [id, now])));
+        this.pendingAt(Object.fromEntries(changed.map((id) => [id, now])));
         this.syncSubject.next();
+    }
+
+    /** Adds times to the pending record of when entries changed; the times already pending stay. */
+    private pendingAt(at: Record<string, number>): void {
+        const before = this.pending.get(this.CHANGED_AT);
+        this.pending.set(this.CHANGED_AT, { ...(isObject(before) ? before : {}), ...at });
     }
 
     /** When each entry last changed, as recorded in the entries given. */
@@ -305,7 +311,7 @@ export class UserPreferencesService {
         this.write(all);
         if (newerHere.length > 0) {
             for (const id of newerHere) this.pending.set(id, all[id] ?? {});
-            this.pending.set(this.CHANGED_AT, Object.fromEntries(newerHere.map((id) => [id, localAt[id]])));
+            this.pendingAt(Object.fromEntries(newerHere.map((id) => [id, localAt[id]])));
             this.syncSubject.next();
         }
     }
@@ -368,9 +374,16 @@ export class UserPreferencesService {
             return;
         }
         for (const [id, value] of Object.entries(entries)) {
+            if (id === this.CHANGED_AT) continue;
             if (!this.pending.has(id)) {
                 this.pending.set(id, value);
             }
+        }
+        const at = entries[this.CHANGED_AT];
+        if (isObject(at)) {
+            // A time recorded since is newer: it stays.
+            const since = this.pending.get(this.CHANGED_AT);
+            this.pending.set(this.CHANGED_AT, { ...(at as Record<string, number>), ...(isObject(since) ? since : {}) });
         }
         this.failures++;
         this.scheduleRetry();

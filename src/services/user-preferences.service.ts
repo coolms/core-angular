@@ -58,6 +58,8 @@ export class UserPreferencesService {
     private readonly document   = inject(DOCUMENT);
 
     private readonly STORAGE_KEY = 'coolms_ui_prefs';
+    /** The entry that records when each other entry last changed (ms since the epoch), here and on the server. */
+    private readonly CHANGED_AT  = '_at';
     private readonly SYNC_DELAY  = 2000; // ms
     /** The waits before each try again after a failed send, in ms; the last one repeats. */
     private readonly RETRY_DELAYS = [5_000, 30_000, 120_000];
@@ -91,17 +93,66 @@ export class UserPreferencesService {
             ).subscribe(() => this.flush());
         }
         this.destroyRef.onDestroy(() => this.cancelRetry());
+
+        // Leaving or hiding the page sends what is pending at once, by a request that outlives the page: a reload
+        // within the send delay keeps the change.
+        if (win) {
+            merge(
+                fromEvent(win, 'pagehide'),
+                fromEvent(this.document, 'visibilitychange').pipe(filter(() => this.document.visibilityState === 'hidden')),
+            ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.flushOnLeave());
+        }
+    }
+
+    /** Sends the pending entries with fetch keepalive, which completes after the page is gone; best effort. */
+    private flushOnLeave(): void {
+        if (this.pending.size === 0) return;
+        const url = this.store.selectSnapshot(AppConfigState.manifest)?.auth?.preferencesUrl;
+        const view = this.document.defaultView;
+        if (!url || !view || typeof view.fetch !== 'function') return;
+        const entries = Object.fromEntries(this.pending);
+        this.pending.clear();
+        this.cancelRetry();
+        // The sign-in token as the auth interceptor adds it (read by state name: the auth state depends on this service).
+        const token = this.store.selectSnapshot((state: { auth?: { accessToken?: string | null } }) => state.auth?.accessToken ?? null);
+        void view.fetch(url, {
+            method: 'PATCH',
+            keepalive: true,
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/merge-patch+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: JSON.stringify({ uiPrefs: entries }),
+        }).catch(() => undefined);
     }
 
     // -- Core helpers ---------------------------------------------------------
 
-    /** Writes all entries locally, and schedules a debounced send of the entries named. */
+    /**
+     * Writes all entries locally, stamped with when they changed, and schedules a debounced send of the entries
+     * named (and their times). Sent sooner when the page is hidden or left.
+     */
     private save(all: Record<string, unknown>, ...changed: string[]): void {
+        const now = Date.now();
+        const at = { ...this.changedAt(all) };
+        for (const id of changed) at[id] = now;
+        all[this.CHANGED_AT] = at;
         this.write(all);
         for (const id of changed) {
             this.pending.set(id, all[id] ?? {});
         }
+        this.pendingAt(Object.fromEntries(changed.map((id) => [id, now])));
         this.syncSubject.next();
+    }
+
+    /** Adds times to the pending record of when entries changed; the times already pending stay. */
+    private pendingAt(at: Record<string, number>): void {
+        const before = this.pending.get(this.CHANGED_AT);
+        this.pending.set(this.CHANGED_AT, { ...(isObject(before) ? before : {}), ...at });
+    }
+
+    /** When each entry last changed, as recorded in the entries given. */
+    private changedAt(all: Record<string, unknown>): Record<string, number> {
+        const at = all[this.CHANGED_AT];
+        return isObject(at) ? (at as Record<string, number>) : {};
     }
 
     private write(all: Record<string, unknown>): void {
@@ -234,11 +285,23 @@ export class UserPreferencesService {
     loadFromServer(uiPrefs: Record<string, unknown>): void {
         if (!isObject(uiPrefs) || Object.keys(uiPrefs).length === 0) return;
         const all = this.readLocal();
+        const localAt = this.changedAt(all);
+        const serverAt = this.changedAt(uiPrefs);
+        const at = { ...localAt };
+        const newerHere: string[] = [];
         const oldGrids = isObject(uiPrefs['grids']) ? { ...uiPrefs['grids'] } : null;
         for (const [id, value] of Object.entries(uiPrefs)) {
-            if (id === 'grids' || this.pending.has(id)) continue;
+            if (id === 'grids' || id === this.CHANGED_AT || this.pending.has(id)) continue;
+            // Changed here after the server's copy (a change sent too late to arrive before a reload): ours stays,
+            // and goes to the server now.
+            if ((localAt[id] ?? 0) > (serverAt[id] ?? 0) && id in all) {
+                newerHere.push(id);
+                continue;
+            }
             all[id] = value;
+            if (serverAt[id] !== undefined) at[id] = serverAt[id];
         }
+        all[this.CHANGED_AT] = at;
         if (oldGrids !== null) {
             // Merged under the local nested entry, if one is still there: either becomes a grid's entry only
             // where the grid has none.
@@ -246,6 +309,11 @@ export class UserPreferencesService {
         }
         this.migrate(all);
         this.write(all);
+        if (newerHere.length > 0) {
+            for (const id of newerHere) this.pending.set(id, all[id] ?? {});
+            this.pendingAt(Object.fromEntries(newerHere.map((id) => [id, localAt[id]])));
+            this.syncSubject.next();
+        }
     }
 
     /** Sends the entries changed since the last send, those only. */
@@ -306,9 +374,16 @@ export class UserPreferencesService {
             return;
         }
         for (const [id, value] of Object.entries(entries)) {
+            if (id === this.CHANGED_AT) continue;
             if (!this.pending.has(id)) {
                 this.pending.set(id, value);
             }
+        }
+        const at = entries[this.CHANGED_AT];
+        if (isObject(at)) {
+            // A time recorded since is newer: it stays.
+            const since = this.pending.get(this.CHANGED_AT);
+            this.pending.set(this.CHANGED_AT, { ...(at as Record<string, number>), ...(isObject(since) ? since : {}) });
         }
         this.failures++;
         this.scheduleRetry();

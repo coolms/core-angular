@@ -18,9 +18,16 @@ describe('UserPreferencesService', () => {
     let http: HttpTestingController;
     let told: string[];
 
-    const local = (): Record<string, unknown> => JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    /** An entry set without the `_at` record of when each changed (checked on its own below). */
+    const withoutAt = (entries: Record<string, unknown>): Record<string, unknown> => {
+        const { _at: _ignored, ...rest } = entries;
+        return rest;
+    };
+    const local = (): Record<string, unknown> => withoutAt(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
     const seed = (all: Record<string, unknown>): void => localStorage.setItem(KEY, JSON.stringify(all));
-    const sent = (): unknown[] => http.match(r => r.method === 'PATCH' && r.url === URL).map(r => r.request.body);
+    const sentRaw = (): Array<{ uiPrefs: Record<string, unknown> }> =>
+        http.match(r => r.method === 'PATCH' && r.url === URL).map(r => r.request.body as { uiPrefs: Record<string, unknown> });
+    const sent = (): unknown[] => sentRaw().map(b => ({ uiPrefs: withoutAt(b.uiPrefs) }));
 
     function build(notice = true): void {
         told = [];
@@ -184,17 +191,20 @@ describe('UserPreferencesService', () => {
             expect(sent()).withContext('the 5 s try again was dropped').toEqual([]);
         }));
 
-        it('goes at once when the tab is shown again, not when it is hidden', fakeAsync(() => {
+        it('goes when the tab is hidden, by a request that outlives the page, and not again when it is shown', fakeAsync(() => {
             build();
+            const fetched = spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response(null, { status: 204 })));
             const state = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
             prefs.setTerminalHeight(300);
             tick(2000);
             fail();
             document.dispatchEvent(new Event('visibilitychange'));
-            expect(sent()).withContext('hidden').toEqual([]);
+            expect(fetched).toHaveBeenCalledTimes(1);
+            expect(fetched.calls.mostRecent().args[1]?.keepalive).toBeTrue();
+            expect(JSON.parse(String(fetched.calls.mostRecent().args[1]?.body)).uiPrefs.terminal).toEqual({ height: 300 });
             state.and.returnValue('visible');
             document.dispatchEvent(new Event('visibilitychange'));
-            expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 300 } } }]);
+            expect(sent()).withContext('already gone, not sent twice').toEqual([]);
             tick(600_000);
         }));
 
@@ -314,6 +324,56 @@ describe('UserPreferencesService', () => {
             expect(prefs.getPanelState('left')).toEqual({ width: 260, collapsed: true });
             tick(2000);
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 500 } } }]);
+        }));
+    });
+
+    describe('a change survives a reload within the send delay', () => {
+        it('reloaded before it was sent: the newer local value wins over the server copy, and goes to the server', fakeAsync(() => {
+            build();
+            prefs.setPageState('editorDialogs', { documents: true });
+            // The page is reloaded before the 2 s send: a new service, the same browser storage, the server's old copy.
+            TestBed.resetTestingModule();
+            build();
+            prefs.loadFromServer({ page: { editorDialogs: { documents: false } }, _at: { page: Date.now() - 60_000 } });
+
+            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents).withContext('the choice is kept').toBeTrue();
+            tick(2000);
+            const body = sentRaw();
+            expect(body.length).toBe(1);
+            expect((body[0].uiPrefs['page'] as Record<string, unknown>)['editorDialogs']).toEqual({ documents: true });
+            expect(Object.keys(body[0].uiPrefs['_at'] as object)).toEqual(['page']);
+        }));
+
+        it('the server copy changed later (another device): the server wins', fakeAsync(() => {
+            build();
+            prefs.setPageState('editorDialogs', { documents: true });
+            tick(2000);
+            sentRaw();
+            TestBed.resetTestingModule();
+            build();
+            prefs.loadFromServer({ page: { editorDialogs: { documents: false } }, _at: { page: Date.now() + 60_000 } });
+
+            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents).toBeFalse();
+            tick(2000);
+            expect(sent()).withContext('nothing to send back').toEqual([]);
+        }));
+
+        it('leaving the page sends what is pending at once, with keepalive', fakeAsync(() => {
+            build();
+            const fetched = spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response(null, { status: 204 })));
+            prefs.setPageState('editorDialogs', { documents: true });
+            window.dispatchEvent(new Event('pagehide'));
+
+            expect(fetched).toHaveBeenCalledTimes(1);
+            const [url, init] = fetched.calls.mostRecent().args as [string, RequestInit];
+            expect(url).toBe(URL);
+            expect(init.method).toBe('PATCH');
+            expect(init.keepalive).toBeTrue();
+            const body = JSON.parse(String(init.body)) as { uiPrefs: Record<string, unknown> };
+            expect((body.uiPrefs['page'] as Record<string, unknown>)['editorDialogs']).toEqual({ documents: true });
+            expect(typeof (body.uiPrefs['_at'] as Record<string, unknown>)['page']).toBe('number');
+            tick(2000);
+            expect(sent()).withContext('not sent twice').toEqual([]);
         }));
     });
 });

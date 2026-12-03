@@ -12,7 +12,9 @@
  */
 export interface DataGridPreference {
     columns?:      string[];               // field names in display order
-    columnWidths?: Record<string, number>; // field -> px width
+    columnWidths?: Record<string, number>; // field -> px width (older; converted to fractions on first load)
+    /** field -> its share of the grid's width (the visible columns' shares sum to 1), so a resize keeps proportions. */
+    columnFractions?: Record<string, number>;
 }
 
 export type DataGridPreferences = Record<string, DataGridPreference>;

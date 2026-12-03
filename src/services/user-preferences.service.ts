@@ -31,14 +31,15 @@ function gridPrefOf(entry: unknown): DataGridPreference | null {
     const pref: DataGridPreference = {};
     if (Array.isArray(entry['columns'])) pref.columns = entry['columns'] as string[];
     if (isObject(entry['columnWidths'])) pref.columnWidths = entry['columnWidths'] as Record<string, number>;
-    return pref.columns === undefined && pref.columnWidths === undefined ? null : pref;
+    if (isObject(entry['columnFractions'])) pref.columnFractions = entry['columnFractions'] as Record<string, number>;
+    return pref.columns === undefined && pref.columnWidths === undefined && pref.columnFractions === undefined ? null : pref;
 }
 
 /**
  * The person's interface preferences: one localStorage key (`coolms_ui_prefs`) holding the entries the server keeps
  * (PATCH /auth/me/preferences, read back from GET /auth/me's uiPrefs), each an object of fields, by id:
  *
- *   datagrid:{gridId}         { columns, columnWidths }   one entry per grid
+ *   datagrid:{gridId}         { columns, columnWidths, columnFractions }   one entry per grid
  *   panel                     { {persistKey}: { width, collapsed } }
  *   page                      { vfs: {...}, media: {...}, nav: { lastRoute } }
  *   terminal                  { height }
@@ -423,6 +424,21 @@ export class UserPreferencesService {
     }
 
     /**
+     * Record the visible columns' shares of a grid's width (each in (0, 1], summing to 1), replacing any pixel widths:
+     * those were the older record, and a share keeps its proportion when the window changes.
+     * Applies to localStorage instantly; server sync is debounced.
+     */
+    setColumnFractions(gridId: string, fractions: Record<string, number>): void {
+        const clean: Record<string, number> = {};
+        for (const [field, share] of Object.entries(fractions)) {
+            if (Number.isFinite(share) && share > 0) clean[field] = Math.min(1, share);
+        }
+        // The pixel widths are sent empty (null), as a reset sends them: merged over the stored entry, an absent field
+        // would keep the old one, and the server keeps what it was once sent.
+        this.updateGrid(gridId, existing => ({ ...existing, columnFractions: clean, columnWidths: null }) as unknown as DataGridPreference);
+    }
+
+    /**
      * Remove all preferences for a specific grid, and send at once: the server keeps an entry it was once sent,
      * so the grid's fields are sent empty (null), which it stores as they come.
      */
@@ -431,7 +447,7 @@ export class UserPreferencesService {
         const all = this.load();
         delete all[id];
         this.write(all);
-        this.pending.set(id, { columns: null, columnWidths: null });
+        this.pending.set(id, { columns: null, columnWidths: null, columnFractions: null });
         this.flush();
     }
 

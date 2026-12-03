@@ -47,6 +47,19 @@ describe('UserPreferencesService', () => {
     afterEach(() => localStorage.removeItem(KEY));
 
     describe('one entry per grid', () => {
+        it('keeps columns as shares of the width, replacing the older pixel widths (sent empty, as a reset sends them)', fakeAsync(() => {
+            build();
+            prefs.setColumns('identity:groups', ['label', 'name']);
+            prefs.setColumnWidth('identity:groups', 'label', 240);
+            prefs.setColumnFractions('identity:groups', { label: 0.6, name: 0.4, bogus: 0, nan: Number.NaN });
+
+            expect(prefs.getGridPref('identity:groups')).toEqual({ columns: ['label', 'name'], columnFractions: { label: 0.6, name: 0.4 } });
+            tick(2000);
+            expect(sent()).toEqual([{ uiPrefs: { 'datagrid:identity:groups': {
+                columns: ['label', 'name'], columnWidths: null, columnFractions: { label: 0.6, name: 0.4 },
+            } } }]);
+        }));
+
         it('keeps a grid in its own datagrid:<id> entry, never under grids', fakeAsync(() => {
             build();
             prefs.setColumns('navi:navi_nodes', ['title', 'slug']);
@@ -89,7 +102,7 @@ describe('UserPreferencesService', () => {
             build();
             prefs.resetGrid('users');
 
-            expect(sent()).toEqual([{ uiPrefs: { 'datagrid:users': { columns: null, columnWidths: null } } }]);
+            expect(sent()).toEqual([{ uiPrefs: { 'datagrid:users': { columns: null, columnWidths: null, columnFractions: null } } }]);
             expect(prefs.getGridPref('users')).toBeNull();
             prefs.loadFromServer({ 'datagrid:users': { columns: null, columnWidths: null } });
             expect(prefs.getGridPref('users')).withContext('as the server answers it after the reset').toBeNull();

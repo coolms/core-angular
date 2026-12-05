@@ -5,6 +5,7 @@ import { Store } from '@ngxs/store';
 import { AuthState } from './auth.state';
 import { AppInitService } from '../bootstrap/app-init.service';
 import { ConsoleAccessService } from '../bootstrap/console-access.service';
+import { PasswordChangeGate } from './password-change';
 
 /**
  * Protects routes that require authentication.
@@ -22,7 +23,8 @@ import { ConsoleAccessService } from '../bootstrap/console-access.service';
  * sent to the login page, which says why. A failure to ask is not a refusal: the console opens, and every request it
  * makes is still decided by the server.
  */
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = (_route, state) => {
+    const passwordChange = inject(PasswordChangeGate);
     const init    = inject(AppInitService);
     const store   = inject(Store);
     const router  = inject(Router);
@@ -33,6 +35,10 @@ export const authGuard: CanActivateFn = () => {
         switchMap(() => {
             if (!store.selectSnapshot(AuthState.isAuthenticated)) {
                 return of(router.createUrlTree(['/login']));
+            }
+            // The password must change first: nothing else is asked until it has, the console's grant included.
+            if (passwordChange.required()) {
+                return of(passwordChange.urlTree(router, state.url));
             }
             return from(consoleAccess.ensure()).pipe(
                 switchMap(access => {

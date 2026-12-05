@@ -15,6 +15,8 @@ export interface TokenResponse {
     refreshToken: string;
     expiresAt:    string;
     user?:        UserDto;
+    /** The account must change its password before anything else (absent from a server that predates it: false). */
+    passwordChangeRequired?: boolean;
 }
 
 export interface UserDto {

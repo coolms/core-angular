@@ -7,6 +7,7 @@ import { IdentityApiClient } from '../api/identity-api.client';
 import type { TokenResponse, UserDto } from '../api/auth.types';
 import { Login, Logout, PatchCurrentUser, RestoreSession, SetTokens } from './auth.actions';
 import { UserPreferencesService } from '../services/user-preferences.service';
+import { PasswordChangeGate } from './password-change';
 
 export interface AuthStateModel {
     accessToken:  string | null;
@@ -30,11 +31,18 @@ export class AuthState {
     // NG2003. Read as a value here, so the same mistake is a type error.
     private readonly api   = inject(IdentityApiClient);
     private readonly prefs = inject(UserPreferencesService);
+    private readonly passwordChange = inject(PasswordChangeGate);
 
     @Action(Login)
     login(ctx: StateContext<AuthStateModel>, { identifier, password }: Login) {
         return this.api.login(identifier, password).pipe(
             tap((res: TokenResponse) => {
+                // The account must change its password first: the guarded pages wait for it.
+                if (true === res.passwordChangeRequired) {
+                    this.passwordChange.mark();
+                } else {
+                    this.passwordChange.clear();
+                }
                 const state: AuthStateModel = {
                     accessToken:  res.accessToken,
                     refreshToken: res.refreshToken,
@@ -61,6 +69,7 @@ export class AuthState {
 
     @Action(Logout)
     logout(ctx: StateContext<AuthStateModel>) {
+        this.passwordChange.clear();
         ctx.setState({ accessToken: null, refreshToken: null, expiresAt: null, user: null });
         localStorage.removeItem(STORAGE_KEY);
     }

@@ -9,6 +9,28 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## 2.0.0-alpha.10 - 2026-12-05
+
+### Added
+
+- A grid's column layout kept as shares of its width: `UserPreferencesService.setColumnFractions(gridId, fractions)`
+  stores each column's share of the grid's width (`columnFractions`, the visible columns' shares summing to 1), so
+  another window size keeps the proportions. It replaces the older pixel widths (`columnWidths`, sent empty, as a reset
+  does); a reset clears the shares too.
+
+### Fixed
+
+- A preference change survives a reload within the send delay: each entry carries when it changed, kept locally and
+  sent with the change. Pending changes also go when the page is hidden or left (fetch with keepalive and the sign-in
+  token). On load, an entry changed here after the server's copy keeps its local value and is sent; otherwise the
+  server's value wins.
+- A change made while a retry waits no longer replaces the change times already pending, and a failed send puts its
+  times back with its entries.
+
+### Security
+
+- cross-spawn 7.1.2 in the lockfile (a development dependency), clearing a new critical advisory.
+
 ## 2.0.0-alpha.9 - 2026-11-30
 
 ### Added

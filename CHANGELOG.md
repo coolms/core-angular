@@ -30,6 +30,7 @@ predate this file would be a worse record than not having them.
 ### Security
 
 - cross-spawn 7.1.2 in the lockfile (a development dependency), clearing a new critical advisory.
+- minimatch 11.0.10 in the lockfile (a development dependency), clearing a new low advisory.
 
 ## 2.0.0-alpha.9 - 2026-11-30
 

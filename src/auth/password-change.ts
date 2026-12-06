@@ -43,8 +43,9 @@ export function safeNext(raw: string | null | undefined): string {
 
 /**
  * The account must change its password before anything else: known from the sign-in's answer
- * (`passwordChangeRequired`), or from the declared refusal of any later call. Cleared when the change succeeds, or on
- * sign-out.
+ * (`passwordChangeRequired`), or from the declared refusal of any later call. Cleared on sign-out here; the host's
+ * password change page must call {@link clear} itself when the change succeeds, or the guards keep sending the person
+ * back to it.
  */
 @Injectable({ providedIn: 'root' })
 export class PasswordChangeGate {

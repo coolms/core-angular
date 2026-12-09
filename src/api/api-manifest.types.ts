@@ -166,6 +166,9 @@ export interface IdentityApiManifest {
     readonly groupUrl:            string;  // /auth/groups/{id} pattern
     readonly meUrl:               string;  // GET /auth/me
     readonly assignGroupsUrl:     string;  // /auth/users/{id}/groups pattern
+    readonly groupChoicesUrl?:    string;  // GET /auth/group-choices: every group a person can be given
+    readonly groupMembersUrl?:    string;  // /auth/groups/{id}/members pattern: list (GET), add (POST)
+    readonly groupMemberUrl?:     string;  // /auth/groups/{id}/members/{userId} pattern: remove (DELETE)
     readonly avatarUploadUrl:     string;  // POST /auth/me/avatar
     readonly settingsUrl:         string;  // GET /auth/me/settings
     readonly settingsSectionsUrl: string;  // GET /auth/me/settings/sections

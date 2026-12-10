@@ -67,6 +67,9 @@ describe('AuthRefreshCoordinator', () => {
 
     afterEach(() => localStorage.removeItem(KEY));
 
+    beforeEach(() => { AuthRefreshCoordinator.retryDelaysMs = [0, 0, 0, 0]; });
+    afterEach(() => { AuthRefreshCoordinator.retryDelaysMs = [1000, 2000, 4000, 8000]; });
+
     /** This tab signed in with pair 1, its access token with 15 minutes left (or `left` seconds). */
     function signedIn(left = 900): Store {
         const store = TestBed.inject(Store);
@@ -93,6 +96,44 @@ describe('AuthRefreshCoordinator', () => {
 
         expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeFalse();
         expect(localStorage.getItem(KEY)).toBeNull();
+        expect(navigated).toEqual([['/login']]);
+    });
+
+    it('asks again when the refresh gets a 5xx or no answer, and takes the answer that comes', async () => {
+        const store = signedIn();
+        let tries = 0;
+        answer = () => (++tries < 3
+            ? throwError(() => new HttpErrorResponse({ status: tries === 1 ? 503 : 0 }))
+            : of(pair(2)));
+
+        const token = await firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'));
+
+        expect(tries).toBe(3);
+        expect(token).toBe('access-2');
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(navigated).toEqual([]);
+    });
+
+    it('never signs out on a refresh the server could not answer, even after every try', async () => {
+        const store = signedIn();
+        let tries = 0;
+        answer = () => { tries++; return throwError(() => new HttpErrorResponse({ status: 502 })); };
+
+        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+
+        expect(tries).toBe(5);
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(navigated).toEqual([]);
+    });
+
+    it('asks a 401 only once: it ends the session at once', async () => {
+        signedIn();
+        let tries = 0;
+        answer = () => { tries++; return throwError(() => new HttpErrorResponse({ status: 401 })); };
+
+        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+
+        expect(tries).toBe(1);
         expect(navigated).toEqual([['/login']]);
     });
 

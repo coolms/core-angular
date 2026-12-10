@@ -10,6 +10,7 @@ import { AuthState } from '../auth/auth.state';
 import { BYPASS_AUTH } from '../auth/auth.interceptor';
 import { AuthRefreshCoordinator } from '../auth/auth-refresh.coordinator';
 import { CrossTabAuthSyncService } from '../auth/cross-tab-auth-sync.service';
+import { isPasswordChangeRequired, PasswordChangeGate } from '../auth/password-change';
 import { SetAppConfig } from '../state/app-config.state';
 import { type ThemeConfigResponse } from '../api/api-manifest.types';
 import { UserPreferencesService } from '../services/user-preferences.service';
@@ -26,6 +27,7 @@ export class AppInitService {
     private readonly prefs              = inject(UserPreferencesService);
     private readonly crossTabSync       = inject(CrossTabAuthSyncService);
     private readonly refreshCoordinator = inject(AuthRefreshCoordinator);
+    private readonly passwordChange     = inject(PasswordChangeGate);
 
     /** The only hardcoded URL -- everything else comes from the manifest. */
     private readonly configUrl = '/api/v1/theme/config';
@@ -153,6 +155,11 @@ export class AppInitService {
     private async validateSession(meUrl: string): Promise<void> {
         const token = this.store.selectSnapshot(AuthState.accessToken);
         const first = await this.probe(meUrl, token);
+        // A session that must change its password first is alive: kept, and the guarded pages wait for the change.
+        if (isPasswordChangeRequired(first)) {
+            this.passwordChange.mark();
+            return;
+        }
         if (true === first || !sessionEndsOn(first)) {
             return;
         }

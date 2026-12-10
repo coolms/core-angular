@@ -40,6 +40,9 @@ export * from './auth/auth.state';
 export * from './auth/auth.guard';
 export * from './auth/audience-refusal';
 export * from './auth/login-page.guard';
+// The password that must change first: the declared refusal, where the host draws the change, the guards.
+export * from './auth/password-change';
+export * from './auth/password-change-page.guard';
 export * from './auth/auth.interceptor';
 export * from './auth/auth-refresh.coordinator';
 export * from './auth/cross-tab-auth-sync.service';

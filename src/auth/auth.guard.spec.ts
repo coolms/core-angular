@@ -5,6 +5,7 @@ import { firstValueFrom, isObservable, of, type Observable } from 'rxjs';
 import { authGuard } from './auth.guard';
 import { AppInitService } from '../bootstrap/app-init.service';
 import { ConsoleAccessService, type ConsoleAccess } from '../bootstrap/console-access.service';
+import { PasswordChangeGate } from './password-change';
 
 /**
  * The admin opens for an account the console is granted to, and for no other.
@@ -27,6 +28,7 @@ describe('authGuard', () => {
         authenticated: boolean,
         access: ConsoleAccess,
         stillSignedIn: boolean = authenticated,
+        mustChangePassword = false,
     ): Promise<boolean | UrlTree> => {
         dispatched = [];
         asked = 0;
@@ -51,8 +53,11 @@ describe('authGuard', () => {
                 },
             ],
         });
+        if (mustChangePassword) {
+            TestBed.inject(PasswordChangeGate).mark();
+        }
         const result = TestBed.runInInjectionContext(
-            () => authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+            () => authGuard({} as ActivatedRouteSnapshot, { url: '/content/pages?tab=2' } as RouterStateSnapshot),
         );
         return isObservable(result)
             ? firstValueFrom(result as Observable<boolean | UrlTree>)
@@ -91,5 +96,15 @@ describe('authGuard', () => {
     it('sends a sign-in that ended while asking to the login page', async () => {
         expect(url(await run(true, 'unknown', false))).toBe('/login');
         expect(signedOut).toBe(0);
+    });
+
+    it('sends an account that must change its password first to the change, keeping the page, without asking the console', async () => {
+        expect(url(await run(true, 'granted', true, true))).toBe('/password-change?next=%2Fcontent%2Fpages%3Ftab%3D2');
+        expect(asked).withContext('the console is not asked').toBe(0);
+        expect(signedOut).toBe(0);
+    });
+
+    it('a visitor who is not signed in goes to sign in, whatever the password flag says', async () => {
+        expect(url(await run(false, 'granted', false, true))).toBe('/login');
     });
 });

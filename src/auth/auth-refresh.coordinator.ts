@@ -4,7 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { type Observable, catchError, defer, finalize, firstValueFrom, from, shareReplay, throwError } from 'rxjs';
+import { type Observable, catchError, defer, finalize, firstValueFrom, from, retry, shareReplay, throwError, timer } from 'rxjs';
 
 import { IdentityApiClient } from '../api/identity-api.client';
 import { AuthState } from './auth.state';
@@ -42,9 +42,12 @@ interface SharedTokens {
  * token without another network round-trip.
  *
  * `Logout` fires only when the refresh endpoint returns 401
- * (real auth failure). Transient errors (network blips, 5xx,
- * CORS, timeouts) propagate without clearing the session so a
- * momentary refresh failure does not kill a valid login.
+ * (real auth failure). A refresh that gets no answer or a 5xx (a land
+ * answers 503 with Retry-After while it restarts the application) is
+ * asked again, with backoff: after 1, 2, 4 and 8 seconds, or after the
+ * server's Retry-After when it sends one (at most 30 s). Only when every
+ * try failed does the error propagate, and still without clearing the
+ * session: a refresh the server could not answer never signs anyone out.
  *
  * A token the server REFUSED. A caller answering a 401 passes the
  * access token that was refused. Without it the lock body would hand
@@ -68,6 +71,9 @@ interface SharedTokens {
  */
 @Injectable({ providedIn: 'root' })
 export class AuthRefreshCoordinator {
+    /** How long to wait before each new try of a refresh that got no answer or a 5xx, in milliseconds. */
+    static retryDelaysMs: readonly number[] = [1000, 2000, 4000, 8000];
+
     private readonly api = inject(IdentityApiClient);
     private readonly store = inject(Store);
     private readonly router = inject(Router);
@@ -92,6 +98,12 @@ export class AuthRefreshCoordinator {
             return this.inFlight;
         }
         this.inFlight = defer(() => this.refreshWithCrossTabLock(refreshToken, refusedAccessToken)).pipe(
+            retry({
+                count: AuthRefreshCoordinator.retryDelaysMs.length,
+                delay: (err: unknown, attempt: number) => isTransient(err)
+                    ? timer(waitBefore(err, AuthRefreshCoordinator.retryDelaysMs[attempt - 1] ?? 0))
+                    : throwError(() => err),
+            }),
             catchError(refreshErr => {
                 const isAuthFailure = refreshErr instanceof HttpErrorResponse && refreshErr.status === 401;
                 // A refresh refused by audience ends the session as a 401 does, and the sign-in page says why: the
@@ -228,4 +240,16 @@ export class AuthRefreshCoordinator {
         }
         return accessToken;
     }
+}
+
+/** A refresh the server did not answer, or answered with a 5xx: worth asking again. Anything else is its answer. */
+function isTransient(err: unknown): boolean {
+    return err instanceof HttpErrorResponse && (0 === err.status || err.status >= 500);
+}
+
+/** How long to wait before the next try: the server's Retry-After (seconds, at most 30) when it sent one, else the default. */
+function waitBefore(err: unknown, fallbackMs: number): number {
+    const header = err instanceof HttpErrorResponse ? err.headers?.get('Retry-After') : null;
+    const seconds = null === header || undefined === header ? NaN : Number(header);
+    return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, 30) * 1000 : fallbackMs;
 }

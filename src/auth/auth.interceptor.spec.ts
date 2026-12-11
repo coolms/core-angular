@@ -81,7 +81,7 @@ describe('authInterceptor -- a refused token', () => {
         first.flush(null, { status: 401, statusText: 'Unauthorized' });
 
         const again = await retried();
-        expect(refreshes).toEqual(['refresh-1'], 'the refused token was refreshed, not handed back');
+        expect(refreshes, 'the refused token was refreshed, not handed back').toEqual(['refresh-1']);
         expect(again.request.headers.get('Authorization')).toBe('Bearer access-2');
         again.flush({ ok: true });
         expect(body).toEqual({ ok: true });
@@ -97,7 +97,7 @@ describe('authInterceptor -- a refused token', () => {
             await new Promise(r => setTimeout(r, 10));
         }
 
-        expect(failed).toBeTrue();
-        expect(TestBed.inject(Store).selectSnapshot(AuthState.isAuthenticated)).toBeFalse();
+        expect(failed).toBe(true);
+        expect(TestBed.inject(Store).selectSnapshot(AuthState.isAuthenticated)).toBe(false);
     });
 });

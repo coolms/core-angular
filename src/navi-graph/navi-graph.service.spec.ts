@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -173,11 +174,11 @@ describe('NaviGraphService.loadAdminNav (the server answer, cached or asked agai
 
         svc.loadAdminNav(URL, { fresh: true }).subscribe();
         http.expectOne(URL).flush('down', { status: 502, statusText: 'Bad Gateway' });
-        expect(svc.adminNav()).withContext('the sidebar is not emptied').toEqual(shown);
+        expect(svc.adminNav(), 'the sidebar is not emptied').toEqual(shown);
 
         svc.loadAdminNav(URL).subscribe();
         http.expectNone(URL);
-        expect(svc.adminNav()).withContext('the cache still answers').toEqual(shown);
+        expect(svc.adminNav(), 'the cache still answers').toEqual(shown);
     });
 
     it('falls back to empty only for a tree that was never answered', () => {

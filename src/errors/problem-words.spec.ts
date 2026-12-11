@@ -27,8 +27,8 @@ describe('refusalWords: a declared problem says its detail, whatever the status'
             detail: 'name: Name is too long.',
             violations: [{ propertyPath: 'name', message: '' }, { propertyPath: 'name', message: 'Name is too long.' }],
         }))).toBe('Name is too long.');
-        expect(refusalWords(failure(422, { type: '/validation_errors/0', detail: 'Said by the server.', violations: [] })))
-            .withContext('no field message: the detail').toBe('Said by the server.');
+        expect(refusalWords(failure(422, { type: '/validation_errors/0', detail: 'Said by the server.', violations: [] })), 'no field message: the detail')
+            .toBe('Said by the server.');
     });
 
     it('says the first field message of an undeclared validation refusal, and only of a 422', () => {
@@ -37,10 +37,10 @@ describe('refusalWords: a declared problem says its detail, whatever the status'
             title: 'Unprocessable Content',
             violations: [{ propertyPath: 'name', message: 'Name is too long.', code: 'c1' }],
         }))).toBe('Name is too long.');
-        expect(refusalWords(failure(422, { type: 'about:blank', violations: [{ propertyPath: 'name', message: '' }] })))
-            .withContext('no field message, undeclared').toBe(SOMETHING_WENT_WRONG);
-        expect(refusalWords(failure(400, { type: 'about:blank', violations: [{ propertyPath: 'name', message: 'Not a 422.' }] })))
-            .withContext('not a 422').toBe(SOMETHING_WENT_WRONG);
+        expect(refusalWords(failure(422, { type: 'about:blank', violations: [{ propertyPath: 'name', message: '' }] })), 'no field message, undeclared')
+            .toBe(SOMETHING_WENT_WRONG);
+        expect(refusalWords(failure(400, { type: 'about:blank', violations: [{ propertyPath: 'name', message: 'Not a 422.' }] })), 'not a 422')
+            .toBe(SOMETHING_WENT_WRONG);
     });
 
     it('says the one generic sentence for a declared problem with nothing to say', () => {
@@ -58,10 +58,10 @@ describe('refusalWords: a declared problem says its detail, whatever the status'
     it("never says a framework's server fault, whose detail may be the exception's own text", () => {
         expect(refusalWords(failure(500, { type: '/errors/500', detail: 'SQLSTATE[42P01]: relation "x" does not exist' }))).toBe(SOMETHING_WENT_WRONG);
         expect(refusalWords(failure(503, { type: '/errors/503', detail: 'Internal Server Error' }))).toBe(SOMETHING_WENT_WRONG);
-        expect(refusalWords(failure(409, { type: '/errors/409', detail: 'Said for 409.' })))
-            .withContext("a framework's 4xx type stays declared").toBe('Said for 409.');
-        expect(refusalWords(failure(502, { type: '/errors/email/send-refused', detail: 'Said for 502.' })))
-            .withContext("a module's own 5xx type stays declared").toBe('Said for 502.');
+        expect(refusalWords(failure(409, { type: '/errors/409', detail: 'Said for 409.' })), "a framework's 4xx type stays declared")
+            .toBe('Said for 409.');
+        expect(refusalWords(failure(502, { type: '/errors/email/send-refused', detail: 'Said for 502.' })), "a module's own 5xx type stays declared")
+            .toBe('Said for 502.');
     });
 
     it('says the generic sentence for a network failure and anything that is not an answer', () => {

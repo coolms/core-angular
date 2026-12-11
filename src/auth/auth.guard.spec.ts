@@ -73,7 +73,7 @@ describe('authGuard', () => {
     });
 
     it('opens for an account the console is granted to', async () => {
-        expect(await run(true, 'granted')).toBeTrue();
+        expect(await run(true, 'granted')).toBe(true);
         expect(signedOut).toBe(0);
     });
 
@@ -89,7 +89,7 @@ describe('authGuard', () => {
     });
 
     it('opens when the question failed, and signs nobody out', async () => {
-        expect(await run(true, 'unknown')).toBeTrue();
+        expect(await run(true, 'unknown')).toBe(true);
         expect(signedOut).toBe(0);
     });
 
@@ -100,7 +100,7 @@ describe('authGuard', () => {
 
     it('sends an account that must change its password first to the change, keeping the page, without asking the console', async () => {
         expect(url(await run(true, 'granted', true, true))).toBe('/password-change?next=%2Fcontent%2Fpages%3Ftab%3D2');
-        expect(asked).withContext('the console is not asked').toBe(0);
+        expect(asked, 'the console is not asked').toBe(0);
         expect(signedOut).toBe(0);
     });
 

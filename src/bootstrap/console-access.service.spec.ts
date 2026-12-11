@@ -77,7 +77,7 @@ describe('ConsoleAccessService', () => {
 
         expect(await answer).toBe('granted');
         const set = dispatched[0] as SetAppConfig;
-        expect(set instanceof SetAppConfig).toBeTrue();
+        expect(set instanceof SetAppConfig).toBe(true);
         expect(set.config.slug).toBe('admin');
         expect((set.config.manifest as unknown as Record<string, unknown>)['auth'])
             .toEqual({ login: '/api/v1/auth/login', logout: '/api/v1/auth/logout' });
@@ -199,13 +199,13 @@ describe('ConsoleAccessService', () => {
         logout.flush(null);
         await done;
         expect(dispatched.length).toBe(1);
-        expect(dispatched[0] instanceof Logout).toBeTrue();
+        expect(dispatched[0] instanceof Logout).toBe(true);
     });
 
     it('signs out here even when the server refuses the sign-out', async () => {
         const done = firstValueFrom(service.signOut());
         httpMock.expectOne('/api/v1/auth/logout').flush({}, { status: 500, statusText: 'Server Error' });
         await done;
-        expect(dispatched[0] instanceof Logout).toBeTrue();
+        expect(dispatched[0] instanceof Logout).toBe(true);
     });
 });

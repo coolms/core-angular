@@ -1,4 +1,5 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Store } from '@ngxs/store';
@@ -105,24 +106,25 @@ describe('ElevationService', () => {
         expect(service.state()?.factorConfirmed).toBe(true);
     });
 
-    it('asks the server at expiresAt and announces what it answers', fakeAsync(() => {
+    it('asks the server at expiresAt and announces what it answers', async () => {
+        vi.useFakeTimers();
         setup();
         const expiresAt = new Date(Date.now() + 5_000).toISOString();
         service.elevate('secret').subscribe();
         httpMock.expectOne(ELEVATION).flush({ ...base, elevated: true, expiresAt });
 
-        tick(4_000);
+        await vi.advanceTimersByTimeAsync(4_000);
         httpMock.expectNone(ELEVATION);
         expect(service.elevated()).toBe(true);
 
-        tick(1_500);
+        await vi.advanceTimersByTimeAsync(1_500);
         const read = httpMock.expectOne(ELEVATION);
         expect(read.request.method).toBe('GET');
         read.flush({ ...base, elevated: false, ended: { reason: 'expired', at: expiresAt } });
 
         expect(service.elevated()).toBe(false);
         expect(changes.map(c => c.kind)).toEqual(['granted', 'expired']);
-    }));
+    });
 
     it('drops with a reason and announces the drop from the refresh that follows', () => {
         setup();
@@ -185,7 +187,7 @@ describe('ElevationService', () => {
 
     /** Move the clock rather than wait for it. */
     const clockTo = (at: number): void => {
-        spyOn(Date, 'now').and.returnValue(at);
+        vi.spyOn(Date, 'now').mockReturnValue(at);
     };
 
     it('reports expired on a read once expiresAt has gone by, and asks nothing to find out', () => {

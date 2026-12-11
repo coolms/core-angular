@@ -17,13 +17,13 @@ class SpecB {}
 
 describe('console@1 -- ranges', () => {
  it('a caret range admits the same major at or above its minor, and nothing it cannot read', () => {
-        expect(satisfiesRange('^1.0', '1.0')).toBeTrue();
-        expect(satisfiesRange('^1.0', '1.4')).toBeTrue();
-        expect(satisfiesRange('^1.2', '1.1')).withContext('a point added in 1.2 is missing on 1.1').toBeFalse();
-        expect(satisfiesRange('^1.0', '2.0')).withContext('a major changes or removes points').toBeFalse();
-        expect(satisfiesRange('1.0', '1.0')).withContext('no caret: an entry names what it needs').toBeFalse();
-        expect(satisfiesRange('^1', '1.0')).withContext('no minor').toBeFalse();
-        expect(satisfiesRange('^1.0', '1')).toBeFalse();
+        expect(satisfiesRange('^1.0', '1.0')).toBe(true);
+        expect(satisfiesRange('^1.0', '1.4')).toBe(true);
+        expect(satisfiesRange('^1.2', '1.1'), 'a point added in 1.2 is missing on 1.1').toBe(false);
+        expect(satisfiesRange('^1.0', '2.0'), 'a major changes or removes points').toBe(false);
+        expect(satisfiesRange('1.0', '1.0'), 'no caret: an entry names what it needs').toBe(false);
+        expect(satisfiesRange('^1', '1.0'), 'no minor').toBe(false);
+        expect(satisfiesRange('^1.0', '1')).toBe(false);
     });
 
  it('this host implements MAJOR.MINOR', () => {
@@ -68,13 +68,14 @@ describe('console@1 -- assembly refuses by name', () => {
         expect(problems).toContain(`route path 'shared' is claimed by modules 'a' and 'b'`);
         expect(problems).toContain(`binding 'Same' is claimed by modules 'a' and 'b'`);
         expect(problems).toContain(`top-bar item 'tile' is claimed by modules 'a' and 'b'`);
-        expect(problems.some(p => p.startsWith(`port 'InjectionToken spec.port' is claimed by modules 'a' and 'b'`))).toBeTrue();
+        expect(problems.some(p => p.startsWith(`port 'InjectionToken spec.port' is claimed by modules 'a' and 'b'`))).toBe(true);
         expect(problems.length).toBe(5);
     });
 
  it('refuses two entries for one module', () => {
-        expect(() => assembleConsole([consoleEntry({ ...base, module: 'a' }), consoleEntry({ ...base, module: 'a' })]))
-            .toThrowError(ConsoleAssemblyError, /module 'a' has 2 entries/);
+        const twice = (): unknown => assembleConsole([consoleEntry({ ...base, module: 'a' }), consoleEntry({ ...base, module: 'a' })]);
+        expect(twice).toThrowError(ConsoleAssemblyError);
+        expect(twice).toThrowError(/module 'a' has 2 entries/);
     });
 });
 
@@ -141,8 +142,8 @@ describe('console@1 -- the host side', () => {
         expect(routes[2].loadChildren).toBeDefined();
         expect(routes[2].canMatch?.length).toBe(1);
  // The guard, asked inside the injector: yes for the installed module, no for the dormant one.
-        expect(await askGuard(routes[0])).toBeTrue();
-        expect(await askGuard(routes[2])).toBeFalse();
+        expect(await askGuard(routes[0])).toBe(true);
+        expect(await askGuard(routes[2])).toBe(false);
     });
 
  // A pasted module URL: the router asks canMatch while the initializer is
@@ -170,7 +171,7 @@ describe('console@1 -- the host side', () => {
  // The initializer lands the config, then signals ready -- the app's order.
         manifest.set(MANIFEST);
         ready.next();
-        expect(await pending).toBeTrue();
+        expect(await pending).toBe(true);
     });
 
  // Signed in, the modules arrive with the console's own manifest: the public
@@ -189,14 +190,14 @@ describe('console@1 -- the host side', () => {
  // The console manifest is merged, then the ask resolves -- the service's order.
         manifest.set(MANIFEST);
         grant('granted');
-        expect(await pending).toBeTrue();
+        expect(await pending).toBe(true);
     });
 
  it('refused, nothing is merged and the module route does not match', async () => {
         const publicConfig = { apiBase: MANIFEST.apiBase };
         manifest.set(publicConfig as typeof MANIFEST);
         ensure = () => Promise.resolve('refused');
-        expect(await askGuard(consoleChildren(entries)[0])).toBeFalse();
+        expect(await askGuard(consoleChildren(entries)[0])).toBe(false);
     });
 
  it('provideConsole sets up the store in its strict-CSP mode: no selector is read through new Function', () => {
@@ -208,7 +209,7 @@ describe('console@1 -- the host side', () => {
             ],
         });
 
-        expect(TestBed.inject(NgxsConfig).compatibility.strictContentSecurityPolicy).toBeTrue();
+        expect(TestBed.inject(NgxsConfig).compatibility.strictContentSecurityPolicy).toBe(true);
     });
 
  it('provideConsole binds every entry`s names into the registry', async () => {

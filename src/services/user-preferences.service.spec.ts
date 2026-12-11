@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { PREFERENCES_NOTICE } from './preferences-notice.port';
 import { UserPreferencesService } from './user-preferences.service';
@@ -47,32 +48,35 @@ describe('UserPreferencesService', () => {
     afterEach(() => localStorage.removeItem(KEY));
 
     describe('one entry per grid', () => {
-        it('keeps columns as shares of the width, replacing the older pixel widths (sent empty, as a reset sends them)', fakeAsync(() => {
+        it('keeps columns as shares of the width, replacing the older pixel widths (sent empty, as a reset sends them)', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setColumns('identity:groups', ['label', 'name']);
             prefs.setColumnWidth('identity:groups', 'label', 240);
             prefs.setColumnFractions('identity:groups', { label: 0.6, name: 0.4, bogus: 0, nan: Number.NaN });
 
             expect(prefs.getGridPref('identity:groups')).toEqual({ columns: ['label', 'name'], columnFractions: { label: 0.6, name: 0.4 } });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { 'datagrid:identity:groups': {
                 columns: ['label', 'name'], columnWidths: null, columnFractions: { label: 0.6, name: 0.4 },
             } } }]);
-        }));
+        });
 
-        it('keeps a grid in its own datagrid:<id> entry, never under grids', fakeAsync(() => {
+        it('keeps a grid in its own datagrid:<id> entry, never under grids', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setColumns('navi:navi_nodes', ['title', 'slug']);
             prefs.setColumnWidth('navi:navi_nodes', 'title', 240);
 
             expect(local()['datagrid:navi:navi_nodes']).toEqual({ columns: ['title', 'slug'], columnWidths: { title: 240 } });
-            expect('grids' in local()).toBeFalse();
+            expect('grids' in local()).toBe(false);
             expect(prefs.getGridPref('navi:navi_nodes')).toEqual({ columns: ['title', 'slug'], columnWidths: { title: 240 } });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { 'datagrid:navi:navi_nodes': { columns: ['title', 'slug'], columnWidths: { title: 240 } } } }]);
-        }));
+        });
 
-        it('moves the old nested grids entry to one entry per grid on load, and sends those entries only', fakeAsync(() => {
+        it('moves the old nested grids entry to one entry per grid on load, and sends those entries only', async () => {
+            vi.useFakeTimers();
             seed({
                 grids: { users: { columns: ['email'] }, 'navi:navi_nodes': { columnWidths: { title: 200 } } },
                 panel: { left: { width: 300, collapsed: false } },
@@ -80,22 +84,23 @@ describe('UserPreferencesService', () => {
             });
             build();
 
-            expect(prefs.getGridPref('users')).withContext('its own entry wins over the nested one').toEqual({ columns: ['name'] });
+            expect(prefs.getGridPref('users'), 'its own entry wins over the nested one').toEqual({ columns: ['name'] });
             expect(prefs.getGridPref('navi:navi_nodes')).toEqual({ columnWidths: { title: 200 } });
             expect(Object.keys(local()).sort()).toEqual(['datagrid:navi:navi_nodes', 'datagrid:users', 'panel']);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { 'datagrid:navi:navi_nodes': { columnWidths: { title: 200 } } } }]);
-        }));
+        });
 
-        it('does not take a host\'s own entry for a grid, though it has column widths', fakeAsync(() => {
+        it('does not take a host\'s own entry for a grid, though it has column widths', async () => {
+            vi.useFakeTimers();
             seed({ 'admin:mail:panes': { columnWidths: { folders: 230, list: 340 } } });
             build();
 
             expect(prefs.getGridPref('admin:mail:panes')).toBeNull();
             expect(local()).toEqual({ 'admin:mail:panes': { columnWidths: { folders: 230, list: 340 } } });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([]);
-        }));
+        });
 
         it('a reset sends the grid\'s fields empty at once, and the grid reads as having none', () => {
             seed({ 'datagrid:users': { columns: ['email'], columnWidths: { email: 200 } } });
@@ -105,12 +110,13 @@ describe('UserPreferencesService', () => {
             expect(sent()).toEqual([{ uiPrefs: { 'datagrid:users': { columns: null, columnWidths: null, columnFractions: null } } }]);
             expect(prefs.getGridPref('users')).toBeNull();
             prefs.loadFromServer({ 'datagrid:users': { columns: null, columnWidths: null } });
-            expect(prefs.getGridPref('users')).withContext('as the server answers it after the reset').toBeNull();
+            expect(prefs.getGridPref('users'), 'as the server answers it after the reset').toBeNull();
         });
     });
 
     describe('only the entries that changed are sent', () => {
-        it('one PATCH, after the debounce, naming the changed entries and no other', fakeAsync(() => {
+        it('one PATCH, after the debounce, naming the changed entries and no other', async () => {
+            vi.useFakeTimers();
             seed({
                 terminal: { height: 100 },
                 panel: { left: { width: 300, collapsed: false } },
@@ -120,152 +126,162 @@ describe('UserPreferencesService', () => {
             build();
             prefs.setTerminalHeight(320.4);
             prefs.setColumnWidth('orders', 'total', 90);
-            tick(1000);
-            expect(sent()).withContext('debounced').toEqual([]);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(sent(), 'debounced').toEqual([]);
             prefs.setTerminalHeight(330);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
 
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 330 }, 'datagrid:orders': { columnWidths: { total: 90 } } } }]);
-            tick(5000);
-            expect(sent()).withContext('nothing more').toEqual([]);
-        }));
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(sent(), 'nothing more').toEqual([]);
+        });
 
-        it('a failed send that is not a refusal goes again with the next change', fakeAsync(() => {
+        it('a failed send that is not a refusal goes again with the next change', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             http.expectOne(URL).flush(null, { status: 503, statusText: 'Unavailable' });
             prefs.setPanelState('left', 280, false);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
 
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 300 }, panel: { left: { width: 280, collapsed: false } } } }]);
-        }));
+        });
     });
 
     describe('a failed send that is not a refusal is tried again', () => {
         const fail = (): void => http.expectOne(URL).flush(null, { status: 503, statusText: 'Unavailable' });
         const ok = (): void => http.expectOne(URL).flush({});
 
-        beforeEach(() => spyOn(console, 'warn'));
+        beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => undefined); });
 
-        it('a 503 then a success: the entries go again at 5 s, and once only', fakeAsync(() => {
+        it('a 503 then a success: the entries go again at 5 s, and once only', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
-            tick(4999);
-            expect(sent()).withContext('not before 5 s').toEqual([]);
-            tick(1);
+            await vi.advanceTimersByTimeAsync(4999);
+            expect(sent(), 'not before 5 s').toEqual([]);
+            await vi.advanceTimersByTimeAsync(1);
             const again = http.expectOne(URL);
             expect(withoutAt((again.request.body as { uiPrefs: Record<string, unknown> }).uiPrefs)).toEqual({ terminal: { height: 300 } });
-            expect(Object.keys((again.request.body as { uiPrefs: { _at: object } }).uiPrefs._at)).withContext('its time goes again with it').toEqual(['terminal']);
+            expect(Object.keys((again.request.body as { uiPrefs: { _at: object } }).uiPrefs._at), 'its time goes again with it').toEqual(['terminal']);
             again.flush({});
-            tick(600_000);
-            expect(sent()).withContext('nothing more after the success').toEqual([]);
-        }));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent(), 'nothing more after the success').toEqual([]);
+        });
 
-        it('repeated failures wait 5 s, 30 s, 120 s, then 120 s again', fakeAsync(() => {
+        it('repeated failures wait 5 s, 30 s, 120 s, then 120 s again', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
             for (const wait of [5_000, 30_000, 120_000, 120_000]) {
-                tick(wait - 1);
-                expect(sent()).withContext(`not before ${wait} ms`).toEqual([]);
-                tick(1);
+                await vi.advanceTimersByTimeAsync(wait - 1);
+                expect(sent(), `not before ${wait} ms`).toEqual([]);
+                await vi.advanceTimersByTimeAsync(1);
                 fail();
             }
-            tick(120_000);
+            await vi.advanceTimersByTimeAsync(120_000);
             ok();
-        }));
+        });
 
-        it('a change made while a try again is scheduled goes with the next send', fakeAsync(() => {
+        it('a change made while a try again is scheduled goes with the next send', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
             prefs.setPanelState('left', 280, false);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             const next = http.expectOne(URL);
             expect(withoutAt((next.request.body as { uiPrefs: Record<string, unknown> }).uiPrefs)).toEqual({ terminal: { height: 300 }, panel: { left: { width: 280, collapsed: false } } });
-            expect(Object.keys((next.request.body as { uiPrefs: { _at: object } }).uiPrefs._at).sort()).withContext('both times go').toEqual(['panel', 'terminal']);
+            expect(Object.keys((next.request.body as { uiPrefs: { _at: object } }).uiPrefs._at).sort(), 'both times go').toEqual(['panel', 'terminal']);
             next.flush({});
-            tick(600_000);
-            expect(sent()).withContext('the scheduled try again went with it').toEqual([]);
-        }));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent(), 'the scheduled try again went with it').toEqual([]);
+        });
 
-        it('goes at once when the browser comes back online', fakeAsync(() => {
+        it('goes at once when the browser comes back online', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
-            tick(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             window.dispatchEvent(new Event('online'));
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 300 } } }]);
-            tick(600_000);
-            expect(sent()).withContext('the 5 s try again was dropped').toEqual([]);
-        }));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent(), 'the 5 s try again was dropped').toEqual([]);
+        });
 
-        it('goes when the tab is hidden, by a request that outlives the page, and not again when it is shown', fakeAsync(() => {
+        it('goes when the tab is hidden, by a request that outlives the page, and not again when it is shown', async () => {
+            vi.useFakeTimers();
             build();
-            const fetched = spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response(null, { status: 204 })));
-            const state = spyOnProperty(document, 'visibilityState').and.returnValue('hidden');
+            const fetched = vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve(new Response(null, { status: 204 })));
+            const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
             document.dispatchEvent(new Event('visibilitychange'));
             expect(fetched).toHaveBeenCalledTimes(1);
-            expect(fetched.calls.mostRecent().args[1]?.keepalive).toBeTrue();
-            expect(JSON.parse(String(fetched.calls.mostRecent().args[1]?.body)).uiPrefs.terminal).toEqual({ height: 300 });
-            state.and.returnValue('visible');
+            expect(fetched.mock.lastCall![1]?.keepalive).toBe(true);
+            expect(JSON.parse(String(fetched.mock.lastCall![1]?.body)).uiPrefs.terminal).toEqual({ height: 300 });
+            state.mockReturnValue('visible');
             document.dispatchEvent(new Event('visibilitychange'));
-            expect(sent()).withContext('already gone, not sent twice').toEqual([]);
-            tick(600_000);
-        }));
+            expect(sent(), 'already gone, not sent twice').toEqual([]);
+            await vi.advanceTimersByTimeAsync(600_000);
+        });
 
-        it('an online event with nothing waiting sends nothing', fakeAsync(() => {
+        it('an online event with nothing waiting sends nothing', async () => {
+            vi.useFakeTimers();
             build();
             window.dispatchEvent(new Event('online'));
             expect(sent()).toEqual([]);
-        }));
+        });
 
-        it('a 422 is never tried again', fakeAsync(() => {
+        it('a 422 is never tried again', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setColumns('users', ['email']);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             http.expectOne(URL).flush({ detail: 'too big' }, { status: 422, statusText: 'Unprocessable Content' });
-            tick(600_000);
+            await vi.advanceTimersByTimeAsync(600_000);
             window.dispatchEvent(new Event('online'));
             expect(sent()).toEqual([]);
-        }));
+        });
 
-        it('after a success, the next failure waits 5 s again', fakeAsync(() => {
+        it('after a success, the next failure waits 5 s again', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
-            tick(5000);
+            await vi.advanceTimersByTimeAsync(5000);
             fail();
-            tick(30_000);
+            await vi.advanceTimersByTimeAsync(30_000);
             ok();
             prefs.setTerminalHeight(310);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
-            tick(4999);
-            expect(sent()).withContext('not before 5 s').toEqual([]);
-            tick(1);
+            await vi.advanceTimersByTimeAsync(4999);
+            expect(sent(), 'not before 5 s').toEqual([]);
+            await vi.advanceTimersByTimeAsync(1);
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 310 } } }]);
-        }));
+        });
 
-        it('a scheduled try again is dropped when the service is destroyed', fakeAsync(() => {
+        it('a scheduled try again is dropped when the service is destroyed', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(300);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             fail();
             TestBed.resetTestingModule();
-            tick(600_000);
+            await vi.advanceTimersByTimeAsync(600_000);
             expect(http.match(() => true)).toEqual([]);
-        }));
+        });
     });
 
     describe('a refusal (422)', () => {
@@ -276,11 +292,12 @@ describe('UserPreferencesService', () => {
             detail: 'The preferences entry "datagrid:users" would take 17000 bytes; an entry takes at most 16384. Nothing was stored.',
         };
 
-        it('is shown to the person in the server\'s words, not only written to the console, and not sent again', fakeAsync(() => {
+        it('is shown to the person in the server\'s words, not only written to the console, and not sent again', async () => {
+            vi.useFakeTimers();
             build();
-            const warn = spyOn(console, 'warn');
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
             prefs.setColumns('users', ['email']);
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             http.expectOne(URL).flush(refusal, { status: 422, statusText: 'Unprocessable Content' });
 
             expect(told).toEqual([
@@ -288,9 +305,9 @@ describe('UserPreferencesService', () => {
             ]);
             expect(warn).not.toHaveBeenCalled();
             prefs.setTerminalHeight(300);
-            tick(2000);
-            expect(sent()).withContext('the refused entry is not sent again').toEqual([{ uiPrefs: { terminal: { height: 300 } } }]);
-        }));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(sent(), 'the refused entry is not sent again').toEqual([{ uiPrefs: { terminal: { height: 300 } } }]);
+        });
     });
 
     describe('on load', () => {
@@ -311,10 +328,11 @@ describe('UserPreferencesService', () => {
             expect(prefs.getGridPref('users')).toEqual({ columns: ['server'] });
             expect(prefs.getPanelState('left')).toEqual({ width: 300, collapsed: false });
             expect(local()['admin:mail:panes']).toEqual({ columnWidths: { folders: 250, list: 360 } });
-            expect(sent()).withContext('a load sends nothing').toEqual([]);
+            expect(sent(), 'a load sends nothing').toEqual([]);
         });
 
-        it('the server\'s old nested grids give a grid an entry only where neither side has one', fakeAsync(() => {
+        it('the server\'s old nested grids give a grid an entry only where neither side has one', async () => {
+            vi.useFakeTimers();
             seed({ 'datagrid:local': { columns: ['mine'] } });
             build();
             prefs.loadFromServer({
@@ -325,25 +343,27 @@ describe('UserPreferencesService', () => {
             expect(prefs.getGridPref('users')).toEqual({ columns: ['new'] });
             expect(prefs.getGridPref('local')).toEqual({ columns: ['mine'] });
             expect(prefs.getGridPref('orders')).toEqual({ columns: ['old'] });
-            expect('grids' in local()).toBeFalse();
-            tick(2000);
+            expect('grids' in local()).toBe(false);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { 'datagrid:orders': { columns: ['old'] } } }]);
-        }));
+        });
 
-        it('an entry changed here and not yet sent keeps its local value', fakeAsync(() => {
+        it('an entry changed here and not yet sent keeps its local value', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setTerminalHeight(500);
             prefs.loadFromServer({ terminal: { height: 100 }, panel: { left: { width: 260, collapsed: true } } });
 
             expect(prefs.getTerminalHeight()).toBe(500);
             expect(prefs.getPanelState('left')).toEqual({ width: 260, collapsed: true });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 500 } } }]);
-        }));
+        });
     });
 
     describe('a change survives a reload within the send delay', () => {
-        it('reloaded before it was sent: the newer local value wins over the server copy, and goes to the server', fakeAsync(() => {
+        it('reloaded before it was sent: the newer local value wins over the server copy, and goes to the server', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setPageState('editorDialogs', { documents: true });
             // The page is reloaded before the 2 s send: a new service, the same browser storage, the server's old copy.
@@ -351,44 +371,46 @@ describe('UserPreferencesService', () => {
             build();
             prefs.loadFromServer({ page: { editorDialogs: { documents: false } }, _at: { page: Date.now() - 60_000 } });
 
-            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents).withContext('the choice is kept').toBeTrue();
-            tick(2000);
+            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents, 'the choice is kept').toBe(true);
+            await vi.advanceTimersByTimeAsync(2000);
             const body = sentRaw();
             expect(body.length).toBe(1);
             expect((body[0].uiPrefs['page'] as Record<string, unknown>)['editorDialogs']).toEqual({ documents: true });
             expect(Object.keys(body[0].uiPrefs['_at'] as object)).toEqual(['page']);
-        }));
+        });
 
-        it('the server copy changed later (another device): the server wins', fakeAsync(() => {
+        it('the server copy changed later (another device): the server wins', async () => {
+            vi.useFakeTimers();
             build();
             prefs.setPageState('editorDialogs', { documents: true });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             sentRaw();
             TestBed.resetTestingModule();
             build();
             prefs.loadFromServer({ page: { editorDialogs: { documents: false } }, _at: { page: Date.now() + 60_000 } });
 
-            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents).toBeFalse();
-            tick(2000);
-            expect(sent()).withContext('nothing to send back').toEqual([]);
-        }));
+            expect(prefs.getPageState<{ documents: boolean }>('editorDialogs')?.documents).toBe(false);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(sent(), 'nothing to send back').toEqual([]);
+        });
 
-        it('leaving the page sends what is pending at once, with keepalive', fakeAsync(() => {
+        it('leaving the page sends what is pending at once, with keepalive', async () => {
+            vi.useFakeTimers();
             build();
-            const fetched = spyOn(window, 'fetch').and.returnValue(Promise.resolve(new Response(null, { status: 204 })));
+            const fetched = vi.spyOn(window, 'fetch').mockReturnValue(Promise.resolve(new Response(null, { status: 204 })));
             prefs.setPageState('editorDialogs', { documents: true });
             window.dispatchEvent(new Event('pagehide'));
 
             expect(fetched).toHaveBeenCalledTimes(1);
-            const [url, init] = fetched.calls.mostRecent().args as [string, RequestInit];
+            const [url, init] = fetched.mock.lastCall! as [string, RequestInit];
             expect(url).toBe(URL);
             expect(init.method).toBe('PATCH');
-            expect(init.keepalive).toBeTrue();
+            expect(init.keepalive).toBe(true);
             const body = JSON.parse(String(init.body)) as { uiPrefs: Record<string, unknown> };
             expect((body.uiPrefs['page'] as Record<string, unknown>)['editorDialogs']).toEqual({ documents: true });
             expect(typeof (body.uiPrefs['_at'] as Record<string, unknown>)['page']).toBe('number');
-            tick(2000);
-            expect(sent()).withContext('not sent twice').toEqual([]);
-        }));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(sent(), 'not sent twice').toEqual([]);
+        });
     });
 });

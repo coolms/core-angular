@@ -35,15 +35,15 @@ describe('sessionEndsOn', () => {
         new HttpErrorResponse({ status, error: { type, title: 't', status, detail: 'd' } });
 
     it('never on a 403 wrong-interface, nor on any other 403', () => {
-        expect(sessionEndsOn(problem(403, WRONG_INTERFACE))).toBeFalse();
-        expect(sessionEndsOn(problem(403, '/errors/403'))).toBeFalse();
-        expect(sessionEndsOn(new HttpErrorResponse({ status: 403 }))).toBeFalse();
+        expect(sessionEndsOn(problem(403, WRONG_INTERFACE))).toBe(false);
+        expect(sessionEndsOn(problem(403, '/errors/403'))).toBe(false);
+        expect(sessionEndsOn(new HttpErrorResponse({ status: 403 }))).toBe(false);
     });
 
     it('on a 403 audience-not-granted or audience-required, and on a 401 or a failure to ask', () => {
-        expect(sessionEndsOn(problem(403, '/errors/identity/audience-not-granted'))).toBeTrue();
-        expect(sessionEndsOn(problem(403, '/errors/identity/audience-required'))).toBeTrue();
-        expect(sessionEndsOn(problem(401, '/errors/identity/invalid-token'))).toBeTrue();
-        expect(sessionEndsOn(new HttpErrorResponse({ status: 0 }))).toBeTrue();
+        expect(sessionEndsOn(problem(403, '/errors/identity/audience-not-granted'))).toBe(true);
+        expect(sessionEndsOn(problem(403, '/errors/identity/audience-required'))).toBe(true);
+        expect(sessionEndsOn(problem(401, '/errors/identity/invalid-token'))).toBe(true);
+        expect(sessionEndsOn(new HttpErrorResponse({ status: 0 }))).toBe(true);
     });
 });

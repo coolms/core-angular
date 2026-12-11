@@ -51,7 +51,7 @@ describe('RealtimeTokenClient -- access first, then realtime', () => {
     it('asks for no connection token at all when the console refuses the sign-in', async () => {
         const token = firstValueFrom(TestBed.inject(RealtimeTokenClient).connectionToken());
         answer('refused');
-        await expectAsync(token).toBeRejectedWithError(RealtimeTokenClient.REFUSED);
+        await expect(token).rejects.toThrow(RealtimeTokenClient.REFUSED);
         http.expectNone(URL);
     });
 });

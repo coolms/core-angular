@@ -74,7 +74,7 @@ describe('AuthRefreshCoordinator', () => {
     function signedIn(left = 900): Store {
         const store = TestBed.inject(Store);
         store.dispatch(new SetTokens({ ...pair(1), expiresAt: soon(left) }));
-        expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').accessToken).withContext('the subject: the shared copy').toBe('access-1');
+        expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').accessToken, 'the subject: the shared copy').toBe('access-1');
         return store;
     }
 
@@ -92,9 +92,9 @@ describe('AuthRefreshCoordinator', () => {
         const store = signedIn();
         answer = () => throwError(() => new HttpErrorResponse({ status: 401 }));
 
-        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+        await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
-        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeFalse();
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(false);
         expect(localStorage.getItem(KEY)).toBeNull();
         expect(navigated).toEqual([['/login']]);
     });
@@ -110,7 +110,7 @@ describe('AuthRefreshCoordinator', () => {
 
         expect(tries).toBe(3);
         expect(token).toBe('access-2');
-        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(true);
         expect(navigated).toEqual([]);
     });
 
@@ -119,10 +119,10 @@ describe('AuthRefreshCoordinator', () => {
         let tries = 0;
         answer = () => { tries++; return throwError(() => new HttpErrorResponse({ status: 502 })); };
 
-        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+        await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
         expect(tries).toBe(5);
-        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(true);
         expect(navigated).toEqual([]);
     });
 
@@ -131,7 +131,7 @@ describe('AuthRefreshCoordinator', () => {
         let tries = 0;
         answer = () => { tries++; return throwError(() => new HttpErrorResponse({ status: 401 })); };
 
-        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+        await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
         expect(tries).toBe(1);
         expect(navigated).toEqual([['/login']]);
@@ -146,9 +146,9 @@ describe('AuthRefreshCoordinator', () => {
             const store = signedIn();
             answer = () => throwError(() => new HttpErrorResponse({ status: 403, error: problem }));
 
-            await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+            await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
-            expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeFalse();
+            expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(false);
             expect(navigated).toEqual([['/login', { queryParams: { reason } }]]);
         }
     });
@@ -157,9 +157,9 @@ describe('AuthRefreshCoordinator', () => {
         const store = signedIn();
         answer = () => throwError(() => new HttpErrorResponse({ status: 403, error: { type: '/errors/403' } }));
 
-        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+        await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
-        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(true);
         expect(navigated).toEqual([]);
     });
 
@@ -167,9 +167,9 @@ describe('AuthRefreshCoordinator', () => {
         const store = signedIn();
         answer = () => throwError(() => new HttpErrorResponse({ status: 403, error: { type: '/errors/identity/wrong-interface', title: 'Wrong interface', status: 403 } }));
 
-        await expectAsync(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).toBeRejected();
+        await expect(firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'))).rejects.toBeDefined();
 
-        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBeTrue();
+        expect(store.selectSnapshot(AuthState.isAuthenticated)).toBe(true);
         expect(navigated).toEqual([]);
     });
 
@@ -181,7 +181,7 @@ describe('AuthRefreshCoordinator', () => {
 
         const token = await firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1', 'access-1'));
 
-        expect(refreshes).toEqual([], 'no second refresh: refresh-1 was consumed by the sibling');
+        expect(refreshes, 'no second refresh: refresh-1 was consumed by the sibling').toEqual([]);
         expect(token).toBe('access-3');
         expect(store.selectSnapshot(AuthState.accessToken)).toBe('access-3');
     });
@@ -213,7 +213,7 @@ describe('AuthRefreshCoordinator', () => {
 
         const token = await firstValueFrom(TestBed.inject(AuthRefreshCoordinator).refresh('refresh-1'));
 
-        expect(refreshes).toEqual([], 'no rotation: the sibling made one');
+        expect(refreshes, 'no rotation: the sibling made one').toEqual([]);
         expect(token).toBe('access-3');
         expect(store.selectSnapshot(AuthState.accessToken)).toBe('access-3');
     });

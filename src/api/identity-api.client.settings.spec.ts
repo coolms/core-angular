@@ -54,7 +54,7 @@ describe('IdentityApiClient -- one settings read for the callers that ask togeth
         let failed = false;
         client.getSettings().subscribe({ error: () => (failed = true) });
         http.expectOne(SETTINGS).flush({ title: 'Unavailable' }, { status: 503, statusText: 'Unavailable' });
-        expect(failed).toBeTrue();
+        expect(failed).toBe(true);
 
         client.getSettings().subscribe();
         http.expectOne(SETTINGS).flush({});

@@ -9,6 +9,16 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+### Added
+
+- A form action's menu, as the server renders it: `FormAction.menu` (absent when none), a list of
+  `FormActionMenuItem` (`id`, `label`), only the further actions the person may run. A kit draws an action with a menu
+  as a split button.
+- The Dual Listbox field: `FieldType` gains `'dualListbox'` and `DataSourceWidget` gains `'dual-listbox'`, for a field
+  that chooses many values from its data source in two lists.
+
 ## 2.0.0-alpha.10 - 2026-12-05
 
 ### Added

@@ -10,6 +10,8 @@ export type FieldType =
     // (localized via Intl.DisplayNames + dial codes from /api/v1/phone/countries)
     // + masked number input, composing a single E.164 string value.
     | 'intlPhone'
+    // Chooses many values from its data source in two lists, each with its own search; the value is the list chosen.
+    | 'dualListbox'
     // Swatch picker + hex box over one value, where EMPTY is meaningful
     // ("inherit the deployment's colour") rather than missing. Added for the
     // per-user admin accent; nothing about it is theming-specific.
@@ -25,7 +27,7 @@ export interface VisibilityCondition {
     readonly value?:   unknown;
 }
 
-export type DataSourceWidget  = 'select' | 'select-search' | 'select-tree' | 'token-input' | 'media-picker';
+export type DataSourceWidget  = 'select' | 'select-search' | 'select-tree' | 'token-input' | 'media-picker' | 'dual-listbox';
 export type DataSourceLoading = 'eager' | 'lazy';
 
 export interface DataSourceOption {
@@ -120,6 +122,14 @@ export interface FormAction {
     readonly label:   string;
     readonly name:    string;
     readonly variant: FormActionVariant;
+    /** Further actions behind the arrow of a split button, only those the person may run; absent when none. */
+    readonly menu?:   ReadonlyArray<FormActionMenuItem>;
+}
+
+/** One further action in a form action's menu -- mirrors PHP FormActionMenuItem as rendered. `label` is translated. */
+export interface FormActionMenuItem {
+    readonly id:    string;
+    readonly label: string;
 }
 
 export interface FormRenderDefinition {

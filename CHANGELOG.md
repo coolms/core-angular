@@ -9,7 +9,7 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.12 - 2026-12-14
 
 - **A layout action can be a split button** (`LayoutHeaderAction.split`, `entries`): the action on its face and its
   further actions behind the arrow, each with its own conditions. Without `split`, an action with entries is a menu

@@ -69,6 +69,13 @@ export interface LayoutHeaderAction {
     busyWhen?:     Record<string, unknown>;
     busyLabel?:    string;
     activeWhen?:   Record<string, unknown>;
+    /**
+     * Drawn as a split button: the action itself on its face, its `entries` behind the arrow (Save, with Save and
+     * close beside it). Without `split`, an action with entries is a menu button whose face opens them.
+     */
+    split?:        boolean;
+    /** Further actions under this one, each with its own conditions. */
+    entries?:      LayoutHeaderAction[];
 }
 
 export interface LayoutSection {

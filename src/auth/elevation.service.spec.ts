@@ -62,6 +62,23 @@ describe('ElevationService', () => {
 
     afterEach(() => httpMock.verify());
 
+    it('finds a session that is elevated already at its first answer: observed, not a grant; a grant seen later is one', () => {
+        setup();
+        const elevated: ElevationState = { ...base, elevated: true, expiresAt: '2099-01-01T00:00:00Z', grantedAt: '2098-12-31T23:45:00Z' };
+
+        service.refresh().subscribe();
+        httpMock.expectOne(ELEVATION).flush(elevated);
+        expect(service.elevated()).toBe(true);
+        expect(changes.map(c => c.kind)).toEqual(['observed']);
+
+        service.refresh().subscribe();
+        httpMock.expectOne(ELEVATION).flush(base);
+        // Granted in another tab: this one's next answer says so.
+        service.refresh().subscribe();
+        httpMock.expectOne(ELEVATION).flush(elevated);
+        expect(changes.at(-1)!.kind).toBe('granted');
+    });
+
     it('announces a grant once, and a same-state refresh not at all', () => {
         setup();
         const granted: ElevationState = { ...base, elevated: true, expiresAt: '2099-01-01T00:00:00Z', grantedAt: '2098-12-31T23:45:00Z' };

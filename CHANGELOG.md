@@ -9,6 +9,11 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **A page opened in an elevated session is not loaded twice**: the first answer that says so is `observed`, not
+  `granted`, after which the admin makes the page anew.
+
 ## 2.0.0-alpha.12 - 2026-12-14
 
 - **A layout action can be a split button** (`LayoutHeaderAction.split`, `entries`): the action on its face and its

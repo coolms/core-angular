@@ -154,8 +154,8 @@ export class ElevationService {
 
     /**
      * Every change of elevation state: a grant, a drop (by this person, by the
-     * beacon, by the tripwire), an expiry, or an observed change of a live
-     * grant's `expiresAt`. A refresh that reports the same state emits nothing,
+     * beacon, by the tripwire), an expiry, or a live grant observed: found at
+     * the first answer, or with another `expiresAt`. A refresh that reports the same state emits nothing,
      * so subscribers that refetch a listing on it never refetch for no reason.
      */
     readonly changes$ = new Subject<ElevationChange>();
@@ -379,6 +379,9 @@ export class ElevationService {
         // Raw: a grant nothing had read yet is still a grant that ENDED, and
         // this answer is the first notice of it. When a read demoted it first,
         // `prev` already says so and this correctly finds no change.
+        // The first answer of a page that opens in an elevated session: the server knew of the grant all along, and what the
+        // page has read was read with it. Told, for whoever drew without knowing; not a grant, after which a page loads anew.
+        if (prev === null && next.elevated) return 'observed';
         const was = prev?.elevated ?? false;
         if (was && !next.elevated) return next.ended.reason === 'expired' ? 'expired' : 'dropped';
         if (!was && next.elevated) return 'granted';

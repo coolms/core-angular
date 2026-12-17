@@ -6,6 +6,7 @@ import { NgIf } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { Login } from '../auth.actions';
+import { RETURN_PARAM, returnAfterSignIn } from '../return-after-sign-in';
 import { ConsoleAccessService } from '../../bootstrap/console-access.service';
 
 @Component({
@@ -53,6 +54,9 @@ export class LoginComponent {
         });
     }
 
+    /** Where to go once signed in: the address asked for before, else the console's start. */
+    private readonly asked = inject(ActivatedRoute).snapshot.queryParamMap.get(RETURN_PARAM);
+
     submit(): void {
         if (!this.identifier || !this.password) return;
 
@@ -65,7 +69,7 @@ export class LoginComponent {
                 // on the success path, because the page is expected to go
                 // away. If it does not, the form spins for ever with no reason
                 // given, so say so instead.
-                void this.router.navigate(['/']).catch(() => {
+                void this.router.navigateByUrl(returnAfterSignIn(this.asked) ?? '/').catch(() => {
                     this.loading.set(false);
                     this.error.set('Signed in, but the admin could not be opened. Please reload.');
                 });

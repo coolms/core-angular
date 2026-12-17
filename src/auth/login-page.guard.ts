@@ -4,6 +4,7 @@ import { map, take } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { AuthState } from './auth.state';
 import { AppInitService } from '../bootstrap/app-init.service';
+import { RETURN_PARAM, returnAfterSignIn } from './return-after-sign-in';
 
 /**
  * Guards the `/login` route -- redirects already-authenticated
@@ -20,7 +21,7 @@ import { AppInitService } from '../bootstrap/app-init.service';
  * as anonymous, allow `/login`, and only then have the token
  * populated.
  */
-export const loginPageGuard: CanActivateFn = () => {
+export const loginPageGuard: CanActivateFn = (route) => {
     const init = inject(AppInitService);
     const store = inject(Store);
     const router = inject(Router);
@@ -29,7 +30,7 @@ export const loginPageGuard: CanActivateFn = () => {
         take(1),
         map(() => {
             if (store.selectSnapshot(AuthState.isAuthenticated)) {
-                return router.createUrlTree(['/']);
+                return router.parseUrl(returnAfterSignIn(route.queryParamMap.get(RETURN_PARAM)) ?? '/');
             }
             return true;
         }),

@@ -68,7 +68,7 @@ describe('authGuard', () => {
         result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : String(result);
 
     it('sends an anonymous visitor to sign in without asking the console', async () => {
-        expect(url(await run(false, 'granted'))).toBe('/login');
+        expect(url(await run(false, 'granted'))).toBe('/login?return=%2Fcontent%2Fpages%3Ftab%3D2');
         expect(asked).toBe(0);
     });
 
@@ -105,6 +105,6 @@ describe('authGuard', () => {
     });
 
     it('a visitor who is not signed in goes to sign in, whatever the password flag says', async () => {
-        expect(url(await run(false, 'granted', false, true))).toBe('/login');
+        expect(url(await run(false, 'granted', false, true))).toBe('/login?return=%2Fcontent%2Fpages%3Ftab%3D2');
     });
 });

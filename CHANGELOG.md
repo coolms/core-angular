@@ -11,6 +11,10 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **A link leads on after the sign-in**: somebody not signed in, or whose sign-in ended, who opens an address of the
+  console is asked to sign in and then taken to that address, its query and how a file is open included. Only a path of
+  the console's own is followed.
+
 - **A page opened in an elevated session is not loaded twice**: the first answer that says so is `observed`, not
   `granted`, after which the admin makes the page anew.
 

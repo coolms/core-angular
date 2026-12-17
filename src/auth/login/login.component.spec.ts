@@ -113,6 +113,38 @@ describe('LoginComponent', () => {
         expect(text(harness)).toContain(LoginComponent.SIGN_IN_AGAIN);
     });
 
+    it('leads on to the address asked for before, and only to one of the app', async () => {
+        const cases = [
+            ['%2Fhere%3Fx%3D1%23view', '/here?x=1#view'],
+            ['%2F%2Fexample.com%2Fx', '/'],
+            ['https%3A%2F%2Fexample.com', '/'],
+        ];
+        for (const [asked, landed] of cases) {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    provideRouter([
+                        { path: 'login', component: LoginComponent },
+                        { path: '**', component: ConsoleStub },
+                    ]),
+                    { provide: Store, useValue: answering(null) },
+                ],
+            });
+            const harness = await RouterTestingHarness.create('/login?return=' + asked);
+            const page = harness.routeNativeElement!;
+            for (const [name, value] of [['identifier', 'someone@example.test'], ['password', 'x']]) {
+                const input = page.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+                input.value = value;
+                input.dispatchEvent(new Event('input'));
+            }
+            harness.detectChanges();
+            page.querySelector('form')!.dispatchEvent(new Event('submit'));
+            await new Promise(resolve => setTimeout(resolve, 50));
+            await harness.fixture.whenStable();
+            expect(TestBed.inject(Router).url, asked).toBe(landed);
+        }
+    });
+
     it('says so when the page is opened with the reason', async () => {
         configure(null);
         const harness = await RouterTestingHarness.create('/login?reason=' + ConsoleAccessService.REFUSED_REASON);

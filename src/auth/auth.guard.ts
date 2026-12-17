@@ -6,6 +6,7 @@ import { AuthState } from './auth.state';
 import { AppInitService } from '../bootstrap/app-init.service';
 import { ConsoleAccessService } from '../bootstrap/console-access.service';
 import { PasswordChangeGate } from './password-change';
+import { RETURN_PARAM, returnAfterSignIn } from './return-after-sign-in';
 
 /**
  * Protects routes that require authentication.
@@ -22,6 +23,8 @@ import { PasswordChangeGate } from './password-change';
  * public site -- is signed out of this sign-in, on the server as well as here, and
  * sent to the login page, which says why. A failure to ask is not a refusal: the console opens, and every request it
  * makes is still decided by the server.
+ *
+ * Somebody not signed in is asked to, and the address they asked for goes with them, so a link leads on once they are.
  */
 export const authGuard: CanActivateFn = (_route, state) => {
     const passwordChange = inject(PasswordChangeGate);
@@ -34,7 +37,9 @@ export const authGuard: CanActivateFn = (_route, state) => {
         take(1),
         switchMap(() => {
             if (!store.selectSnapshot(AuthState.isAuthenticated)) {
-                return of(router.createUrlTree(['/login']));
+                const asked = returnAfterSignIn(state.url);
+                const queryParams = asked === null ? {} : { [RETURN_PARAM]: asked };
+                return of(router.createUrlTree(['/login'], { queryParams }));
             }
             // The password must change first: nothing else is asked until it has, the console's grant included.
             if (passwordChange.required()) {
@@ -52,8 +57,11 @@ export const authGuard: CanActivateFn = (_route, state) => {
                     const reason = 'refused' === access
                         ? ConsoleAccessService.REFUSED_REASON
                         : ConsoleAccessService.SIGN_IN_AGAIN_REASON;
+                    // A sign-in that has to be made again keeps the address asked for, as one never made does.
+                    const asked = 'refused' === access ? null : returnAfterSignIn(state.url);
+                    const queryParams = asked === null ? { reason } : { reason, [RETURN_PARAM]: asked };
                     return consoleAccess.signOut().pipe(
-                        map(() => router.createUrlTree(['/login'], { queryParams: { reason } })),
+                        map(() => router.createUrlTree(['/login'], { queryParams })),
                     );
                 }),
             );

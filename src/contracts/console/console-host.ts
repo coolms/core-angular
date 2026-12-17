@@ -11,8 +11,9 @@ import {
 } from '@angular/core';
 import type { CanMatchFn, Route, Routes } from '@angular/router';
 import { provideStore, Store } from '@ngxs/store';
-import { from, map, switchMap, take, type Observable } from 'rxjs';
+import { from, map, of, switchMap, take, type Observable } from 'rxjs';
 import type { ApiManifest } from '../../api/api-manifest.types';
+import { AuthState } from '../../auth/auth.state';
 import { AppInitService } from '../../bootstrap/app-init.service';
 import { ConsoleAccessService } from '../../bootstrap/console-access.service';
 import { ComponentRegistry } from '../../navi-graph/component-registry';
@@ -105,18 +106,24 @@ export class ConsoleActivation {
  * "no" to every module once that config stopped carrying them. Nobody signed in:
  * nothing is asked, the answer is the public config's, and the layout's guard
  * sends the person to sign in. A refusal merges nothing, so the answer is no.
+ *
+ * Nobody signed in: the mount is taken as there, so the layout's guard sees the address asked for and sends the person to
+ * sign in with it, and a link leads on once they are. Signed in, the question is asked again and a module that is not
+ * installed falls to the wildcard as before. Every request is still decided by the server.
  */
 export function consoleModuleInstalled(module: string): CanMatchFn {
     return (): Observable<boolean> => {
         const activation    = inject(ConsoleActivation);
         const consoleAccess = inject(ConsoleAccessService);
+        const store         = inject(Store);
         return inject(AppInitService).ready$.pipe(
             take(1),
-            switchMap(() => from(consoleAccess.ensure())),
-            map(() => activation.isInstalled(module)),
+            switchMap(() => (store.selectSnapshot(AuthState.isAuthenticated) ? from(consoleAccess.ensure()) : of('nobody' as const))),
+            map(asked => asked === 'nobody' || activation.isInstalled(module)),
         );
     };
 }
+
 
 /**
  * The children a theme mounts under its authenticated layout for the

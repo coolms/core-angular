@@ -38,7 +38,8 @@ export const authGuard: CanActivateFn = (_route, state) => {
         switchMap(() => {
             if (!store.selectSnapshot(AuthState.isAuthenticated)) {
                 const asked = returnAfterSignIn(state.url);
-                return of(router.createUrlTree(['/login'], asked === null ? {} : { queryParams: { [RETURN_PARAM]: asked } }));
+                const queryParams = asked === null ? {} : { [RETURN_PARAM]: asked };
+                return of(router.createUrlTree(['/login'], { queryParams }));
             }
             // The password must change first: nothing else is asked until it has, the console's grant included.
             if (passwordChange.required()) {
@@ -56,8 +57,11 @@ export const authGuard: CanActivateFn = (_route, state) => {
                     const reason = 'refused' === access
                         ? ConsoleAccessService.REFUSED_REASON
                         : ConsoleAccessService.SIGN_IN_AGAIN_REASON;
+                    // A sign-in that has to be made again keeps the address asked for, as one never made does.
+                    const asked = 'refused' === access ? null : returnAfterSignIn(state.url);
+                    const queryParams = asked === null ? { reason } : { reason, [RETURN_PARAM]: asked };
                     return consoleAccess.signOut().pipe(
-                        map(() => router.createUrlTree(['/login'], { queryParams: { reason } })),
+                        map(() => router.createUrlTree(['/login'], { queryParams })),
                     );
                 }),
             );

@@ -7,7 +7,8 @@ describe('the address to go to once signed in', () => {
     });
 
     it('is never one that could lead elsewhere, nor the sign-in page, nor nothing', () => {
-        for (const asked of [null, undefined, '', 'files', 'https://example.com/', '//example.com/x', '/\\example.com', '/\texample',
+        for (const asked of [null, undefined, '', 'files', 'https://example.com/', '//example.com/x',
+            '/\\example.com', '/\texample',
             '/javascript:alert(1)', '/login', '/login?return=%2Fx', '/', '/' + 'a'.repeat(2001)]) {
             expect(returnAfterSignIn(asked), String(asked)).toBeNull();
         }

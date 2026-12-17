@@ -103,13 +103,12 @@ export class ConsoleActivation {
  * the console's, not the public config's, and arrives with it
  * ({@link ConsoleAccessService}). canMatch runs before the layout's auth guard,
  * which asks the same question, so answering from the public config alone said
- * "no" to every module once that config stopped carrying them. Nobody signed in:
- * nothing is asked, the answer is the public config's, and the layout's guard
- * sends the person to sign in. A refusal merges nothing, so the answer is no.
+ * "no" to every module once that config stopped carrying them.
  *
- * Nobody signed in: the mount is taken as there, so the layout's guard sees the address asked for and sends the person to
- * sign in with it, and a link leads on once they are. Signed in, the question is asked again and a module that is not
- * installed falls to the wildcard as before. Every request is still decided by the server.
+ * Nobody signed in, or a sign-in to be made again: the mount is taken as there, so
+ * the layout's guard sees the address asked for and sends the person to sign in
+ * with it, and a link leads on once they are. A refusal merges nothing, so a module
+ * not installed falls to the wildcard. Every request is still decided by the server.
  */
 export function consoleModuleInstalled(module: string): CanMatchFn {
     return (): Observable<boolean> => {
@@ -118,12 +117,13 @@ export function consoleModuleInstalled(module: string): CanMatchFn {
         const store         = inject(Store);
         return inject(AppInitService).ready$.pipe(
             take(1),
-            switchMap(() => (store.selectSnapshot(AuthState.isAuthenticated) ? from(consoleAccess.ensure()) : of('nobody' as const))),
-            map(asked => asked === 'nobody' || activation.isInstalled(module)),
+            switchMap(() => (store.selectSnapshot(AuthState.isAuthenticated)
+                ? from(consoleAccess.ensure())
+                : of('nobody' as const))),
+            map(asked => 'nobody' === asked || 'sign-in-again' === asked || activation.isInstalled(module)),
         );
     };
 }
-
 
 /**
  * The children a theme mounts under its authenticated layout for the

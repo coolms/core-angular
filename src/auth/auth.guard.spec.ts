@@ -84,7 +84,8 @@ describe('authGuard', () => {
     });
 
     it('signs a sign-in that names no audience out and asks for a new one', async () => {
-        expect(url(await run(true, 'sign-in-again'))).toBe('/login?reason=' + ConsoleAccessService.SIGN_IN_AGAIN_REASON);
+        expect(url(await run(true, 'sign-in-again'))).toBe('/login?reason=' + ConsoleAccessService.SIGN_IN_AGAIN_REASON
+            + '&return=%2Fcontent%2Fpages%3Ftab%3D2');
         expect(signedOut).toBe(1);
     });
 
@@ -102,6 +103,13 @@ describe('authGuard', () => {
         expect(url(await run(true, 'granted', true, true))).toBe('/password-change?next=%2Fcontent%2Fpages%3Ftab%3D2');
         expect(asked, 'the console is not asked').toBe(0);
         expect(signedOut).toBe(0);
+    });
+
+    it('a sign-in to be made again keeps the address asked for; a refused account is not sent back to it', async () => {
+        expect(url(await run(true, 'sign-in-again'))).toBe('/login?reason=' + ConsoleAccessService.SIGN_IN_AGAIN_REASON
+            + '&return=%2Fcontent%2Fpages%3Ftab%3D2');
+        TestBed.resetTestingModule();
+        expect(url(await run(true, 'refused'))).toBe('/login?reason=' + ConsoleAccessService.REFUSED_REASON);
     });
 
     it('a visitor who is not signed in goes to sign in, whatever the password flag says', async () => {

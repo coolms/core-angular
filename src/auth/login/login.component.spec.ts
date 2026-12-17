@@ -114,7 +114,12 @@ describe('LoginComponent', () => {
     });
 
     it('leads on to the address asked for before, and only to one of the app', async () => {
-        for (const [asked, landed] of [['%2Fhere%3Fx%3D1%23view', '/here?x=1#view'], ['%2F%2Fexample.com%2Fx', '/'], ['https%3A%2F%2Fexample.com', '/']]) {
+        const cases = [
+            ['%2Fhere%3Fx%3D1%23view', '/here?x=1#view'],
+            ['%2F%2Fexample.com%2Fx', '/'],
+            ['https%3A%2F%2Fexample.com', '/'],
+        ];
+        for (const [asked, landed] of cases) {
             TestBed.resetTestingModule();
             TestBed.configureTestingModule({
                 providers: [

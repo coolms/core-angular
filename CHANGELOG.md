@@ -9,7 +9,7 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.13 - 2026-12-19
 
 - **One rule for every elevated window when the elevation ends** (`ElevatedWindows`): a window holding no changes closes;
   one holding changes stays with them, and its Save reads "Elevate and save" (`saveLabel`), the refused save being

@@ -52,6 +52,8 @@ export * from './auth/elevation.types';
 export * from './auth/elevation-prompt.port';
 export * from './auth/elevation.service';
 export * from './auth/elevation.interceptor';
+export * from './auth/elevated-windows.service';
+export * from './auth/elevation-ending-bar.component';
 export * from './auth/login/login.component';
 
 // -- Boot + configuration -----------------------------------------------------

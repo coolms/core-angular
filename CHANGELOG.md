@@ -11,6 +11,11 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **One rule for every elevated window when the elevation ends** (`ElevatedWindows`): a window holding no changes closes;
+  one holding changes stays with them, and its Save reads "Elevate and save" (`saveLabel`), the refused save being
+  prompted for and sent again as before. `cms-elevation-ending-bar` shows the last minute ("Elevation ends in 0:59")
+  with Extend, which asks for elevation again in place.
+
 - **A link leads on after the sign-in**: somebody not signed in, or whose sign-in ended, who opens an address of the
   console is asked to sign in and then taken to that address, its query and how a file is open included. Only a path of
   the console's own is followed.

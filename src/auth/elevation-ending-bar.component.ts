@@ -24,7 +24,7 @@ import { ElevationService } from './elevation.service';
         .cms-elevation-ending {
             display: flex; align-items: center; justify-content: center; gap: var(--cms-space-2, 8px);
             padding: 2px var(--cms-space-3, 12px); font-size: var(--cms-font-size-meta, .8rem);
-            background: var(--cms-warning-light, #fff4e5); color: var(--cms-warning-text, var(--cms-text));
+            background: var(--cms-warning-light, #fffbeb); color: var(--cms-warning-text, var(--cms-text));
             border-bottom: 1px solid var(--cms-border);
         }
         .cms-elevation-ending .cms-btn { padding: 0 var(--cms-space-2, 8px); }

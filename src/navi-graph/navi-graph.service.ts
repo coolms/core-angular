@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
+import { linkMayLead } from '@coolms/ui-client';
 import { catchError, map, type Observable, of } from 'rxjs';
 import { Logout } from '../auth/auth.actions';
 import { type NaviGraphNode, type NaviGraphNodeFlat } from './navi-graph.types';
@@ -56,7 +57,7 @@ export class NaviGraphService {
      *
      * Routing logic based on meta.target:
      *   'action.logout'  -- dispatch Logout
-     *   '_blank'         -- window.open (uses node.path as href)
+     *   '_blank'         -- window.open (meta.routerLink or node.path), where a link may lead there
      *   default          -- router.navigate with meta.routerLink or node.path
      */
     handleClick(node: NaviGraphNode): void {
@@ -70,7 +71,10 @@ export class NaviGraphService {
         }
 
         if (target === '_blank') {
-            window.open(node.meta.routerLink ?? node.path, '_blank', 'noopener');
+            const address = node.meta.routerLink ?? node.path;
+            if (linkMayLead(address)) {
+                window.open(address, '_blank', 'noopener');
+            }
             return;
         }
 

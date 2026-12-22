@@ -119,11 +119,6 @@ describe('NaviGraphService.isVisible (showWhen evaluator — strict)', () => {
     });
 });
 
-/**
- * The admin navigation is the server's answer per account AND per elevation state: a node is 'elevate' before a
- * grant and 'allowed' after it. The service caches a tree by URL, so a change of elevation must be able to re-ask,
- * and the node's access must reach the signal as the server sent it.
- */
 describe('NaviGraphService.handleClick (a node that opens in a new tab)', () => {
     function press(address: string): unknown[][] {
         TestBed.configureTestingModule({
@@ -159,6 +154,11 @@ describe('NaviGraphService.handleClick (a node that opens in a new tab)', () => 
     });
 });
 
+/**
+ * The admin navigation is the server's answer per account AND per elevation state: a node is 'elevate' before a
+ * grant and 'allowed' after it. The service caches a tree by URL, so a change of elevation must be able to re-ask,
+ * and the node's access must reach the signal as the server sent it.
+ */
 describe('NaviGraphService.loadAdminNav (the server answer, cached or asked again)', () => {
     const URL = '/api/v1/navi/trees/navi.admin/graph';
     let svc: NaviGraphService;

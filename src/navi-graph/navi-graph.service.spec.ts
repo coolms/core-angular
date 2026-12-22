@@ -119,6 +119,41 @@ describe('NaviGraphService.isVisible (showWhen evaluator — strict)', () => {
     });
 });
 
+describe('NaviGraphService.handleClick (a node that opens in a new tab)', () => {
+    function press(address: string): unknown[][] {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: HttpClient, useValue: {} },
+                { provide: Router, useValue: {} },
+                { provide: Store, useValue: {} },
+                { provide: ErrorHandlerService, useValue: {} },
+            ],
+        });
+        const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+        const node = nodeWith(undefined);
+        TestBed.inject(NaviGraphService).handleClick({ ...node, meta: { target: '_blank', routerLink: address } } as NaviGraphNode);
+
+        return opened.mock.calls;
+    }
+
+    it.each(['https://example.test/help', '/horizon', 'mailto:help@example.test'])('opens %s', (address) => {
+        expect(press(address)).toEqual([[address, '_blank', 'noopener']]);
+    });
+
+    it.each([
+        ['a script', 'javascript:alert(1)'],
+        ['mixed case', 'JaVaScRiPt:alert(1)'],
+        ['a script behind three slashes', 'javascript:///%0aalert(1)'],
+        ['a script behind a port out of range', 'javascript://a:99999/%0aalert(1)'],
+        ['the other script', 'vbscript:msgbox(1)'],
+        ['data', 'data:text/html,x'],
+        ['a file', 'file:///etc/hosts'],
+        ['another program', 'ms-word:ofe|u|https://example.test/a.docx'],
+    ])('opens nothing for %s', (_name, address) => {
+        expect(press(address)).toEqual([]);
+    });
+});
+
 /**
  * The admin navigation is the server's answer per account AND per elevation state: a node is 'elevate' before a
  * grant and 'allowed' after it. The service caches a tree by URL, so a change of elevation must be able to re-ask,

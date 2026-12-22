@@ -9,6 +9,11 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **A menu entry that opens in a new tab opens only where a link may lead**: `http`, `https`, `mailto`, `tel`, or an
+  address with no scheme, by the rule every client shares (`linkMayLead`). `@coolms/ui-client` is a peer now.
+
 ## 2.0.0-alpha.13 - 2026-12-19
 
 - **One rule for every elevated window when the elevation ends** (`ElevatedWindows`): a window holding no changes closes;

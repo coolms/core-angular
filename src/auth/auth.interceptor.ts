@@ -49,7 +49,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const apiBase = (): string | undefined => store.selectSnapshot(
         (state: { appConfig?: AppConfigStateModel }) => state.appConfig?.config?.manifest.apiBase,
     );
-    if (!mayCarryTheToken(req.url, document.baseURI, apiBase)) {
+    if (!mayCarryTheToken(req.url, document.baseURI, document.location.origin, apiBase)) {
         return next(req);
     }
 

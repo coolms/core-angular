@@ -106,9 +106,10 @@ describe('authInterceptor -- a refused token', () => {
 });
 
 describe('mayCarryTheToken', () => {
-    const BASE = 'https://console.example.test/admin/';
+    const PAGE = 'https://console.example.test';
+    const BASE = `${PAGE}/admin/`;
     const ours = (url: string, apiBase: string | null = '/api/v1'): boolean =>
-        mayCarryTheToken(url, BASE, () => apiBase);
+        mayCarryTheToken(url, BASE, PAGE, () => apiBase);
 
     it.each([
         '/api/v1/vfs/nodes',
@@ -149,6 +150,22 @@ describe('mayCarryTheToken', () => {
     it('without a manifest only the page\u0027s own origin is ours', () => {
         expect(ours('/api/v1/vfs/nodes', null)).toBe(true);
         expect(ours('https://api.example.test/api/v1/vfs/nodes', null)).toBe(false);
+    });
+
+    describe('on a page whose base names another host', () => {
+        const from = (url: string, apiBase: string | null): boolean =>
+            mayCarryTheToken(url, 'https://other.example.test/', PAGE, () => apiBase);
+
+        it('an address with no host leads there, and is not ours', () => {
+            expect(from('/api/v1/vfs/nodes', '/api/v1')).toBe(false);
+            expect(from('api/v1/vfs/nodes', 'api/v1')).toBe(false);
+            expect(from('/api/v1/vfs/nodes', null)).toBe(false);
+        });
+
+        it('while the origins of the page and of the API stay ours', () => {
+            expect(from(`${PAGE}/api/v1/vfs/nodes`, '/api/v1')).toBe(true);
+            expect(from('https://api.example.test/api/v1/vfs/nodes', 'https://api.example.test/api/v1')).toBe(true);
+        });
     });
 });
 
@@ -217,6 +234,18 @@ describe('authInterceptor -- a request to another host', () => {
 
         expect(headerOf('https://api.example.test/api/v1/vfs/nodes')).toBe('Bearer access-1');
         expect(headerOf('https://other.example.test/api/v1/vfs/nodes')).toBeNull();
+    });
+
+    it('nor does an address with no host, on a page whose base names another', () => {
+        const base = document.createElement('base');
+        base.href = 'https://other.example.test/';
+        document.head.prepend(base);
+        try {
+            expect(headerOf('/api/v1/vfs/nodes')).toBeNull();
+            expect(headerOf(`${window.location.origin}/api/v1/vfs/nodes`)).toBe('Bearer access-1');
+        } finally {
+            base.remove();
+        }
     });
 
     it('a 401 from there neither refreshes nor signs out', async () => {

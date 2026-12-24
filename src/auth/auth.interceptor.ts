@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { DOCUMENT, inject } from '@angular/core';
 import {
     HttpContextToken, type HttpInterceptorFn,
     HttpErrorResponse,
@@ -8,6 +8,8 @@ import { Router } from '@angular/router';
 import { AuthState } from './auth.state';
 import { Logout } from './auth.actions';
 import { AuthRefreshCoordinator } from './auth-refresh.coordinator';
+import { mayCarryTheToken } from './token-audience';
+import type { AppConfigStateModel } from '../state/app-config.state';
 import { AppInitService } from '../bootstrap/app-init.service';
 import { catchError, switchMap, take, throwError } from 'rxjs';
 
@@ -26,6 +28,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const router      = inject(Router);
     const coordinator = inject(AuthRefreshCoordinator);
     const initService = inject(AppInitService);
+    const document    = inject(DOCUMENT);
 
     // Caller explicitly requested no auth header (e.g. the bootstrap config
     // fetch -- the endpoint is public and a stale token would cause 401).
@@ -38,6 +41,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     // that would otherwise allow anonymous access -- so never forward a stored
     // token to login or refresh.
     if (req.url.includes('/auth/login') || req.url.includes('/auth/refresh')) {
+        return next(req);
+    }
+
+    // The token is for this API alone. A request to another host goes out as its caller made it, and a 401 from
+    // there says nothing of this session: it is neither refreshed nor signed out.
+    const apiBase = (): string | undefined => store.selectSnapshot(
+        (state: { appConfig?: AppConfigStateModel }) => state.appConfig?.config?.manifest.apiBase,
+    );
+    if (!mayCarryTheToken(req.url, document.baseURI, document.location.origin, apiBase)) {
         return next(req);
     }
 

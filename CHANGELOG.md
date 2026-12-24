@@ -14,6 +14,10 @@ predate this file would be a worse record than not having them.
 - **A menu entry that opens in a new tab opens only where a link may lead**: `http`, `https`, `mailto`, `tel`, or an
   address with no scheme, by the rule every client shares (`linkMayLead`). `@coolms/ui-client` is a peer now.
 
+- **The auth interceptor adds the access token to this API's requests only**: those to the page's own origin, or
+  to the origin of the manifest's `apiBase`. Any other request goes out as its caller made it, and its 401
+  neither refreshes nor ends the session.
+
 ## 2.0.0-alpha.13 - 2026-12-19
 
 - **One rule for every elevated window when the elevation ends** (`ElevatedWindows`): a window holding no changes closes;

@@ -9,14 +9,21 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.14 - 2026-12-26
 
+- **The toolbar row and the bottom bar every editor draws** (`cms-toolbar-row` with `cmsToolbarEntry`, `cms-editor-statusbar`)
+  and the places a floating element opens at (`FLOATING_BELOW_THEN_ABOVE`, `FLOATING_BELOW_THEN_ABOVE_END`) come here from
+  `@coolms/ui-angular`, which passes them on: that kit uses the text editor in its forms, so the editor cannot take them from it.
+  `@angular/cdk` is a peer now.
 - **A menu entry that opens in a new tab opens only where a link may lead**: `http`, `https`, `mailto`, `tel`, or an
   address with no scheme, by the rule every client shares (`linkMayLead`). `@coolms/ui-client` is a peer now.
 
 - **The auth interceptor adds the access token to this API's requests only**: those to the page's own origin, or
   to the origin of the manifest's `apiBase`. Any other request goes out as its caller made it, and its 401
   neither refreshes nor ends the session.
+
+- **The bar that says an elevation ends has the warning colour also without a theme**: `#fffbeb`, the value of
+  `--cms-warning-light` itself. It was `#fff4e5`.
 
 ## 2.0.0-alpha.13 - 2026-12-19
 

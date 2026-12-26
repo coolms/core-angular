@@ -96,3 +96,10 @@ export * from './section/current-section.port';
 
 // -- Floating menus: one open in the whole app ----------------------------------
 export * from './floating/floating-menus.service';
+export * from './floating/floating-positions';
+
+// -- What every editor draws around its document --------------------------------
+// Here and not in the UI kit, which itself uses the text editor in its forms:
+// an editor that took them from the kit would close a circle.
+export * from './editor-bars/cms-toolbar-row.component';
+export * from './editor-bars/cms-editor-statusbar.component';

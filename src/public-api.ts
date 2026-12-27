@@ -102,6 +102,7 @@ export * from './floating/floating-positions';
 // Here and not in the UI kit, which itself uses the text editor in its forms:
 // an editor that took them from the kit would close a circle.
 export * from './editor-bars/cms-toolbar-row.component';
+export * from './editor-bars/cms-toolbar-tabs.component';
 export * from './editor-bars/cms-editor-statusbar.component';
 export * from './editor-bars/cms-side-panel.component';
 export * from './editor-bars/side-panel-keeper.service';

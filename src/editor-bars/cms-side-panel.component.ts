@@ -197,6 +197,8 @@ export class CmsSidePanelPictureDirective {
             font-weight: var(--cms-font-weight-semibold);
         }
         .cms-side-panel__modes { flex: none; display: flex; }
+        /* One column, however wide the names of the editor make it: the cross, then the switch. */
+        .cms-side-panel__side[data-mode=icons] .cms-side-panel__head { flex-direction: column; }
         .cms-side-panel__side[data-mode=icons] .cms-side-panel__modes { flex-direction: column; order: 1; }
         .cms-side-panel__button {
             flex: none;

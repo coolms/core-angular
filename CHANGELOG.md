@@ -9,7 +9,7 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.15 - 2026-12-27
 
 - **One side panel for every editor** (`cms-side-panel` with `cmsSidePanelPicture`): the editor puts its page inside, says what
   stands in the panel (the styles of a text, the functions of a spreadsheet) and answers a press. Tiles, a list or icons only,

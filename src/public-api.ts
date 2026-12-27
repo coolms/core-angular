@@ -103,3 +103,5 @@ export * from './floating/floating-positions';
 // an editor that took them from the kit would close a circle.
 export * from './editor-bars/cms-toolbar-row.component';
 export * from './editor-bars/cms-editor-statusbar.component';
+export * from './editor-bars/cms-side-panel.component';
+export * from './editor-bars/side-panel-keeper.service';

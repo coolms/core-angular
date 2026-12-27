@@ -47,6 +47,32 @@ class RowHostComponent {
     ];
 }
 
+@Component({
+    standalone: true,
+    imports: [CmsToolbarRowComponent, CmsToolbarEntryDirective],
+    template: `
+        <div [style.width.px]="width()" style="--cms-selected: rgb(1, 2, 3); --cms-selected-light: rgb(4, 5, 6); --cms-border: rgb(7, 8, 9)">
+            <cms-toolbar-row>
+                <ng-template cmsToolbarEntry="tools">
+                    <button type="button" class="cms-tool" data-name="plain"><i class="bi">B</i></button>
+                    <button type="button" class="cms-tool" data-name="pressed" [attr.aria-pressed]="pressed()"><i class="bi">I</i></button>
+                    <button type="button" class="cms-tool" data-name="opened" aria-expanded="true"><i class="bi">O</i></button>
+                    <button type="button" class="cms-tool cms-tool--words cms-tool--on" data-name="words"><i class="bi">U</i>Unmerge</button>
+                </ng-template>
+                <ng-template cmsToolbarEntry="fields">
+                    <select class="cms-tool-field" data-name="field"><option>Calibri</option></select>
+                    <input class="cms-tool-colour" data-name="colour" type="color" />
+                </ng-template>
+                <ng-template cmsToolbarEntry="more"><button type="button" class="cms-tool" data-name="last"><i class="bi">L</i></button></ng-template>
+            </cms-toolbar-row>
+        </div>
+    `,
+})
+class ToolsHostComponent {
+    readonly width = signal(1000);
+    readonly pressed = signal(true);
+}
+
 /** One toolbar row for every editor: what fits stays, cut at a group's end, and the rest is in the "..." menu. */
 describe('cms-toolbar-row', () => {
     let fixture: ComponentFixture<RowHostComponent>;
@@ -213,5 +239,58 @@ describe('cms-toolbar-row', () => {
             seen.push(shown());
         }
         expect(seen.every((s) => s.join() === cut.join())).toBe(true);
+    });
+});
+
+/** The tools themselves: one look for every editor, by a class the editor puts on. */
+describe('the tools of a cms-toolbar-row', () => {
+    let fixture: ComponentFixture<ToolsHostComponent>;
+
+    beforeEach(async () => {
+        fixture = TestBed.createComponent(ToolsHostComponent);
+        document.body.appendChild(fixture.nativeElement as HTMLElement);
+        await settle();
+    });
+    afterEach(() => {
+        (fixture.nativeElement as HTMLElement).remove();
+        document.querySelectorAll('.cdk-overlay-container').forEach((c) => c.replaceChildren());
+    });
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 4; i++) {
+            fixture.detectChanges();
+            await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+        }
+    }
+    const NAMES = ['plain', 'pressed', 'opened', 'words', 'field', 'colour'];
+    const tool = (name: string, within: Element | null = fixture.nativeElement as HTMLElement): HTMLElement =>
+        within!.querySelector(`[data-name="${name}"]`) as HTMLElement;
+    const high = (name: string, within?: Element | null): number => Math.round(tool(name, within).getBoundingClientRect().height);
+    const frame = (name: string): string => getComputedStyle(tool(name)).borderTopColor;
+
+    it('are flat and of one height, and a pressed one, or one whose menu is open, is marked', async () => {
+        expect(NAMES.map((name) => high(name))).toEqual([28, 28, 28, 28, 28, 28]);
+        expect(tool('plain').getBoundingClientRect().width, 'a picture alone is a square').toBe(28);
+        expect(frame('plain'), 'no frame').toBe('rgba(0, 0, 0, 0)');
+        expect(['pressed', 'opened', 'words'].map(frame)).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
+        expect(['field', 'colour'].map(frame)).toEqual(['rgb(7, 8, 9)', 'rgb(7, 8, 9)']);
+
+        fixture.componentInstance.pressed.set(false);
+        fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(frame('pressed'), 'aria-pressed="false" is not pressed').toBe('rgba(0, 0, 0, 0)');
+    });
+
+    it('are a finger\'s size in a row as narrow as a phone, and in the menu', async () => {
+        fixture.componentInstance.width.set(360);
+        await settle();
+        expect(NAMES.slice(0, 4).map((name) => high(name))).toEqual([40, 40, 40, 40]);
+        const more = (fixture.nativeElement as HTMLElement).querySelector('[data-test="cms-toolbar-row-more"]') as HTMLButtonElement;
+        expect(getComputedStyle(more).visibility, 'the row has no room for all').toBe('visible');
+        more.click();
+        await settle();
+        const menu = document.querySelector('[data-test="cms-toolbar-row-menu"]');
+        const last = tool('last', menu).getBoundingClientRect();
+        expect([last.width, last.height]).toEqual([40, 40]);
     });
 });

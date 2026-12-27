@@ -14,6 +14,7 @@ import {
     TemplateRef,
     untracked,
     viewChild,
+    ViewEncapsulation,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, Overlay } from '@angular/cdk/overlay';
@@ -43,6 +44,12 @@ export class CmsToolbarEntryDirective {
  * the row's width, in order, cut at the end of a group (fittingEntries in @coolms/ui-client), and the rest in a "..."
  * menu at the row's end. A contextual row (a table's tools while the caret is in one) is a second row of the same kind.
  *
+ * It also draws the tools alike in every editor. The editor puts a class on each: `cms-tool` on a button (with
+ * `cms-tool--words` when it has words beside its picture), `cms-tool-field` on a select or an input, `cms-tool-colour` on
+ * a colour input. A button that is pressed or has its menu open says so with `aria-pressed` or `aria-expanded` and looks
+ * so by that; one whose words change with its state takes `cms-tool--on` instead. In a row as narrow as a phone, and in
+ * the menu, they are a finger's size.
+ *
  * Measured on the row's own WIDTH (a ResizeObserver), never the window's and never its height: an entry behind the
  * menu keeps its width in the row, out of sight, so the cut never changes what it measures, and nothing here can
  * answer its own redraw.
@@ -52,6 +59,8 @@ export class CmsToolbarEntryDirective {
     standalone: true,
     imports: [NgTemplateOutlet, CdkConnectedOverlay, CdkOverlayOrigin],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // The tools are the editor's own elements, and the menu is drawn in the overlay: scoped styles would reach neither.
+    encapsulation: ViewEncapsulation.None,
     template: `
         <div class="cms-toolbar-row" role="toolbar" [attr.aria-label]="label()" data-test="cms-toolbar-row" #row
              (mousedown)="keepCaret($event)">
@@ -99,9 +108,10 @@ export class CmsToolbarEntryDirective {
         </div>
     `,
     styles: [`
-        :host { display: block; min-width: 0; }
+        cms-toolbar-row { display: block; min-width: 0; }
         .cms-toolbar-row {
             position: relative;
+            container: cms-toolbar-row / inline-size;
             display: flex;
             flex-wrap: nowrap;
             align-items: center;
@@ -147,6 +157,60 @@ export class CmsToolbarEntryDirective {
             box-shadow: var(--cms-shadow-md);
         }
         .cms-toolbar-row__menu-entry { display: flex; align-items: center; }
+
+        .cms-tool, .cms-tool-field, .cms-tool-colour {
+            box-sizing: border-box;
+            flex: none;
+            height: 28px;
+            border: 1px solid var(--cms-border);
+            border-radius: var(--cms-radius-sm);
+            font: inherit;
+        }
+        .cms-tool {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--cms-space-1);
+            min-width: 28px;
+            padding: 0;
+            border-color: transparent;
+            background: transparent;
+            color: var(--cms-text-secondary);
+            font-size: .875rem;
+            line-height: 1;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background .1s, color .1s, border-color .1s;
+        }
+        .cms-tool--words { padding: 0 6px; font-size: .8125rem; }
+        .cms-tool:hover:not(:disabled) { background: var(--cms-border-light); color: var(--cms-text); }
+        .cms-tool:is(.cms-tool--on, [aria-pressed="true"], [aria-expanded="true"]) {
+            border-color: var(--cms-selected);
+            background: var(--cms-selected-light);
+            color: var(--cms-selected-text);
+        }
+        .cms-tool-field {
+            padding: 0 4px;
+            background: var(--cms-input-bg);
+            color: var(--cms-text);
+            font-size: .8125rem;
+        }
+        /* A browser draws a colour input as tall as it likes: stripped back to the colour. */
+        .cms-tool-colour { width: 28px; padding: 0; background: none; cursor: pointer; }
+        .cms-tool-colour::-webkit-color-swatch-wrapper { padding: 2px; }
+        .cms-tool-colour::-webkit-color-swatch { border: 0; border-radius: 2px; }
+        :is(.cms-tool, .cms-tool-field, .cms-tool-colour):disabled { opacity: .45; cursor: not-allowed; }
+        /* Inside the edge: the row cuts off what stands over it. */
+        :is(.cms-tool, .cms-tool-field, .cms-tool-colour):focus-visible { outline: 2px solid var(--cms-focus-ring); outline-offset: -2px; }
+
+        .cms-toolbar-row__menu :is(.cms-tool, .cms-tool-field, .cms-tool-colour) { min-width: 40px; height: 40px; }
+        .cms-toolbar-row__menu .cms-tool { font-size: 1.0625rem; }
+        .cms-toolbar-row__menu :is(.cms-tool--words, .cms-tool-field) { font-size: 1rem; }
+        @container cms-toolbar-row (max-width: 639.98px) {
+            .cms-toolbar-row :is(.cms-tool, .cms-tool-field, .cms-tool-colour) { min-width: 40px; height: 40px; }
+            .cms-toolbar-row .cms-tool { font-size: 1.0625rem; }
+            .cms-toolbar-row :is(.cms-tool--words, .cms-tool-field) { font-size: 1rem; }
+        }
     `],
 })
 export class CmsToolbarRowComponent {

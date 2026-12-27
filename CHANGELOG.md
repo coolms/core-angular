@@ -9,6 +9,17 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **One side panel for every editor** (`cms-side-panel` with `cmsSidePanelPicture`): the editor puts its page inside, says what
+  stands in the panel (the styles of a text, the functions of a spreadsheet) and answers a press. Tiles, a list or icons only,
+  by the switch at its top; a search; an edge to drag; a sheet under the page where there is no room beside it, as on a phone.
+  `SidePanelKeeper` keeps for each person and editor how it was left.
+- **The tools of a toolbar row look alike in every editor** (`cms-tool`, `cms-tool--words`, `cms-tool-field`,
+  `cms-tool-colour`): a flat button without a frame, a pressed one by its `aria-pressed` or `aria-expanded`, fields and colours
+  of the same height, and a finger's size in a narrow row and in the "..." menu. The editor puts the class on; `cms-toolbar-row`
+  draws it. The row's own styles are not scoped to it any more, under the same names.
+
 ## 2.0.0-alpha.14 - 2026-12-26
 
 - **The toolbar row and the bottom bar every editor draws** (`cms-toolbar-row` with `cmsToolbarEntry`, `cms-editor-statusbar`)

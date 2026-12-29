@@ -9,6 +9,17 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **The tools of an editor as tabs** (`cms-toolbar-tabs` with `cms-toolbar-tab`): a thin row of names and under it one row
+  with the tools of the tab in use. The editor declares its tabs and what stands on them. A `contextual` tab comes and goes
+  with what is selected, is marked by its colour, and leaves the tab in use where it is, unless it was itself the one chosen
+  last. The tools can be hidden. On a phone the names stand at the bottom of the editor and the tools are drawn sideways.
+- **A toolbar row lets its tools go in the order it is told** (`leaves`), the rare ones first, wherever they stand; without
+  it they go from the end, as before. The "..." is as high as a tool, so a full row is no higher than another; in a row as
+  narrow as a phone it keeps a finger's size. The room of a separator is no longer kept free before it, so a row holds a
+  little more. A row that `scrolls` keeps them all. Needs the `@coolms/ui-client` that has `stayingEntries`.
+
 ## 2.0.0-alpha.15 - 2026-12-27
 
 - **One side panel for every editor** (`cms-side-panel` with `cmsSidePanelPicture`): the editor puts its page inside, says what

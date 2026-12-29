@@ -130,6 +130,11 @@ describe('cms-side-panel', () => {
         expect(ids()).toHaveLength(4);
         expect(entries()[0]!.getAttribute('aria-label')).toBe('SUM');
         expect(entries()[0]!.title).toBe('SUM: Adds the numbers.');
+        for (const width of [56, 88]) {
+            q('cms-side-panel')!.style.width = `${width}px`;
+            const cross = q('cms-side-panel-close')!.getBoundingClientRect(), first = q('cms-side-panel-tiles')!.getBoundingClientRect();
+            expect([cross.left, cross.bottom <= first.top], `the cross stands over the switch in ${width} pixels`).toEqual([first.left, true]);
+        }
     });
 
     it('tells which entry was pressed, and leaves the caret where it is', () => {

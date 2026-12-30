@@ -54,17 +54,19 @@ describe('elevated windows when the elevation ends', () => {
         expect(windows.saveLabel('Save changes')).toBe('Elevate and save changes');
     });
 
-    it('shows the bar in the last minute only, counting down, and Extend asks for elevation again in place', async () => {
+    it('shows the notice in the last minute only, above the windows, counting down, and Extend asks for elevation again in place', async () => {
         vi.useFakeTimers();
         try {
             ends.set(new Date(Date.now() + 90_000));
             const fixture = TestBed.createComponent(ElevationEndingBarComponent);
             fixture.detectChanges();
-            const bar = (): HTMLElement | null => (fixture.nativeElement as HTMLElement).querySelector('[data-test=elevation-ending]');
+            const bar = (): HTMLElement | null => document.querySelector('.cdk-overlay-container [data-test=elevation-ending]');
             expect(bar()).toBeNull();
             await vi.advanceTimersByTimeAsync(31_000);
             fixture.detectChanges();
             expect(bar()!.textContent).toContain('Elevation ends in 0:59');
+            expect((fixture.nativeElement as HTMLElement).textContent!.trim(), 'nothing of it in the page').toBe('');
+            expect(bar()!.closest<HTMLElement>('.cdk-global-overlay-wrapper')!.style.zIndex, 'above the layer of the windows').toBe('1001');
             await vi.advanceTimersByTimeAsync(9_000);
             fixture.detectChanges();
             expect(bar()!.textContent).toContain('Elevation ends in 0:50');
@@ -73,6 +75,11 @@ describe('elevated windows when the elevation ends', () => {
             elevated.set(false);
             fixture.detectChanges();
             expect(bar()).toBeNull();
+            elevated.set(true);
+            fixture.detectChanges();
+            expect(bar()).not.toBeNull();
+            fixture.destroy();
+            expect(bar(), 'gone with its page').toBeNull();
         } finally {
             vi.useRealTimers();
         }

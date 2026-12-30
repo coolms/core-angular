@@ -19,6 +19,8 @@ predate this file would be a worse record than not having them.
   it they go from the end, as before. The "..." is as high as a tool, so a full row is no higher than another; in a row as
   narrow as a phone it keeps a finger's size. The room of a separator is no longer kept free before it, so a row holds a
   little more. A row that `scrolls` keeps them all. Needs the `@coolms/ui-client` that has `stayingEntries`.
+- **The notice that the elevation ends stands above every open window** (`cms-elevation-ending-bar`), where it can be read and its
+  "Extend" pressed. It lay under the window and its overlay before.
 
 ## 2.0.0-alpha.15 - 2026-12-27
 

@@ -1,7 +1,7 @@
 import { createGlobalPositionStrategy, createOverlayRef, type OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
-    ChangeDetectionStrategy, Component, DestroyRef, Injector, TemplateRef, ViewContainerRef, computed, effect, inject, signal, viewChild,
+    ChangeDetectionStrategy, Component, DestroyRef, Injector, type TemplateRef, ViewContainerRef, computed, effect, inject, signal, viewChild,
 } from '@angular/core';
 import { ElevatedWindows, ELEVATION_ENDING_WARNING_MS } from './elevated-windows.service';
 import { ElevationService } from './elevation.service';

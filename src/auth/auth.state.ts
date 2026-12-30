@@ -49,6 +49,8 @@ export class AuthState {
                     expiresAt:    res.expiresAt,
                     user:         res.user ?? null,
                 };
+                // Before the new token is known: nothing of whoever was here before goes with it.
+                this.prefs.awaitPerson();
                 ctx.setState(state);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             }),
@@ -60,9 +62,7 @@ export class AuthState {
                 const updated = { ...ctx.getState(), user: me };
                 ctx.setState(updated);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-                if (me.uiPrefs) {
-                    this.prefs.loadFromServer(me.uiPrefs);
-                }
+                this.prefs.loadFromServer(me.uiPrefs, me.id);
             }),
         );
     }
@@ -70,6 +70,7 @@ export class AuthState {
     @Action(Logout)
     logout(ctx: StateContext<AuthStateModel>) {
         this.passwordChange.clear();
+        this.prefs.awaitPerson();
         ctx.setState({ accessToken: null, refreshToken: null, expiresAt: null, user: null });
         localStorage.removeItem(STORAGE_KEY);
     }
@@ -106,6 +107,8 @@ export class AuthState {
             expiresAt:    response.expiresAt,
             user:         response.user ?? ctx.getState().user,
         };
+        // Told by another tab, where perhaps another person has signed in.
+        if (response.user) this.prefs.continueAs(response.user.id);
         ctx.setState(state);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }

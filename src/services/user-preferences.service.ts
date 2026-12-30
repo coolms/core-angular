@@ -48,6 +48,7 @@ function gridPrefOf(entry: unknown): DataGridPreference | null {
  * entry field by field and leaves every other entry as it was. A refusal (422) is shown to the person through
  * {@link PREFERENCES_NOTICE}; any other failure is tried again after 5 s, 30 s, then every 2 min, and at once when
  * the browser comes back online or the tab is shown again. On load the server's value wins for every entry it has.
+ * The entries kept here are one person's: another person signing in on this browser begins with their own.
  */
 @Injectable({ providedIn: 'root' })
 export class UserPreferencesService {
@@ -61,6 +62,8 @@ export class UserPreferencesService {
     private readonly STORAGE_KEY = 'coolms_ui_prefs';
     /** The entry that records when each other entry last changed (ms since the epoch), here and on the server. */
     private readonly CHANGED_AT  = '_at';
+    /** Whose entries these are: the account's id, kept here only. */
+    private readonly PERSON      = '_of';
     private readonly SYNC_DELAY  = 2000; // ms
     /** The waits before each try again after a failed send, in ms; the last one repeats. */
     private readonly RETRY_DELAYS = [5_000, 30_000, 120_000];
@@ -72,6 +75,12 @@ export class UserPreferencesService {
     private failures = 0;
     /** The one try again scheduled after a failed send, if any. */
     private retryTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Whose changes these are, as far as this page has been told. */
+    private person: string | null = null;
+    /** A session ended or began and nobody has been named since: what changes now waits, whoever makes it. */
+    private unnamed = false;
+    /** Goes up when what waited is dropped: a send of before that fails later is not taken back. */
+    private round = 0;
 
     constructor() {
         // Debounced sync to server -- batches rapid changes (e.g. live resize)
@@ -107,7 +116,7 @@ export class UserPreferencesService {
 
     /** Sends the pending entries with fetch keepalive, which completes after the page is gone; best effort. */
     private flushOnLeave(): void {
-        if (this.pending.size === 0) return;
+        if (this.unnamed || this.pending.size === 0) return;
         const url = this.store.selectSnapshot(AppConfigState.manifest)?.auth?.preferencesUrl;
         const view = this.document.defaultView;
         if (!url || !view || typeof view.fetch !== 'function') return;
@@ -282,8 +291,14 @@ export class UserPreferencesService {
      * server has, its value wins over the local one; an entry only this browser has is kept. An entry changed here
      * and not yet sent keeps its local value: it is newer, and on its way. The server's nested `grids` entry gives a
      * grid its own entry only where neither side has one.
+     *
+     * `person` is the account they belong to. What another account left here, and what of theirs still waits to be sent,
+     * is dropped first, also when the server has nothing yet. Entries kept before the account was named are taken as
+     * this person's.
      */
-    loadFromServer(uiPrefs: Record<string, unknown>): void {
+    loadFromServer(uiPrefs: unknown, person?: string): void {
+        if (person !== undefined) this.belongTo(person);
+        this.named();
         if (!isObject(uiPrefs) || Object.keys(uiPrefs).length === 0) return;
         const all = this.readLocal();
         const localAt = this.changedAt(all);
@@ -292,7 +307,7 @@ export class UserPreferencesService {
         const newerHere: string[] = [];
         const oldGrids = isObject(uiPrefs['grids']) ? { ...uiPrefs['grids'] } : null;
         for (const [id, value] of Object.entries(uiPrefs)) {
-            if (id === 'grids' || id === this.CHANGED_AT || this.pending.has(id)) continue;
+            if (id === 'grids' || id === this.CHANGED_AT || id === this.PERSON || this.pending.has(id)) continue;
             // Changed here after the server's copy (a change sent too late to arrive before a reload): ours stays,
             // and goes to the server now.
             if ((localAt[id] ?? 0) > (serverAt[id] ?? 0) && id in all) {
@@ -317,11 +332,55 @@ export class UserPreferencesService {
         }
     }
 
+    /**
+     * The session ends, or another begins: nothing is sent until somebody is named, so that it cannot go with the next
+     * person's token. What waits goes when the same person is named again, and is dropped when it is another.
+     */
+    awaitPerson(): void {
+        this.unnamed = true;
+    }
+
+    /** The person is named without their preferences: another tab has signed in. */
+    continueAs(person: string): void {
+        this.belongTo(person);
+        this.named();
+    }
+
+    /** What waited for a name goes now. */
+    private named(): void {
+        if (!this.unnamed) return;
+        this.unnamed = false;
+        if (this.pending.size > 0) this.syncSubject.next();
+    }
+
+    private dropWaiting(): void {
+        this.pending.clear();
+        this.cancelRetry();
+        this.failures = 0;
+        this.round++;
+    }
+
+    /** Names the account the entries kept here belong to; entries of another account go, sent or not. */
+    private belongTo(person: string): void {
+        // Another tab may have named the entries already; what waits in this one is still the first person's.
+        if (this.person !== null && this.person !== person) this.dropWaiting();
+        this.person = person;
+        const all = this.readLocal();
+        const before = all[this.PERSON];
+        if (before === person) return;
+        if (before === undefined) {
+            this.write({ ...all, [this.PERSON]: person });
+            return;
+        }
+        this.dropWaiting();
+        this.write({ [this.PERSON]: person });
+    }
+
     /** Sends the entries changed since the last send, those only. */
     private flush(): void {
         // This send carries every pending entry, so a scheduled try again has nothing left of its own.
         this.cancelRetry();
-        if (this.pending.size === 0) return;
+        if (this.unnamed || this.pending.size === 0) return;
         const entries = Object.fromEntries(this.pending);
         this.pending.clear();
         this.syncToServer(entries);
@@ -331,14 +390,15 @@ export class UserPreferencesService {
         const manifest = this.store.selectSnapshot(AppConfigState.manifest);
         const url      = manifest?.auth?.preferencesUrl;
         if (!url) return;
+        const round = this.round;
 
         this.http.patch(url, { uiPrefs: entries }, {
             headers: { 'Content-Type': 'application/merge-patch+json' },
             // Sent on the way, by no one's action.
             context: new HttpContext().set(BACKGROUND_REQUEST, true),
         }).subscribe({
-            next: () => { this.failures = 0; },
-            error: (err: unknown) => this.refused(err, entries),
+            next: () => { if (round === this.round) this.failures = 0; },
+            error: (err: unknown) => { if (round === this.round) this.refused(err, entries); },
         });
     }
 

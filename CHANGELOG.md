@@ -11,6 +11,9 @@ predate this file would be a worse record than not having them.
 
 ## Unreleased
 
+- **View settings belong to the person, not to the browser**: columns, widths and the page opened last. On a browser that two
+  people use, the second one saw what the first had left, and it was saved to the second one's account. After a sign-out or a
+  sign-in nothing is sent until the server has named the person; what waited is dropped when it is another.
 - **The tools of an editor as tabs** (`cms-toolbar-tabs` with `cms-toolbar-tab`): a thin row of names and under it one row
   with the tools of the tab in use. The editor declares its tabs and what stands on them. A `contextual` tab comes and goes
   with what is selected, is marked by its colour, and leaves the tab in use where it is, unless it was itself the one chosen

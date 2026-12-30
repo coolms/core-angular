@@ -53,7 +53,7 @@ describe('AuthRefreshCoordinator', () => {
                         },
                     },
                 },
-                { provide: UserPreferencesService, useValue: { loadFromServer: () => undefined } },
+                { provide: UserPreferencesService, useValue: { loadFromServer: () => undefined, awaitPerson: () => undefined, continueAs: () => undefined } },
                 {
                     provide: Router,
                     useValue: {

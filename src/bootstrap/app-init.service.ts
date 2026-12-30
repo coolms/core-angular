@@ -191,15 +191,12 @@ export class AppInitService {
      */
     private probe(url: string, token: string | null): Promise<unknown> {
         return firstValueFrom(
-            this.http.get<{ uiPrefs?: unknown } | null>(url, {
+            this.http.get<{ id?: string; uiPrefs?: unknown } | null>(url, {
                 context: new HttpContext().set(BYPASS_AUTH, true),
                 headers: token ? { Authorization: `Bearer ${token}` } : {},
             }).pipe(
                 tap(me => {
-                    const uiPrefs = me?.uiPrefs;
-                    if (uiPrefs !== null && typeof uiPrefs === 'object' && !Array.isArray(uiPrefs)) {
-                        this.prefs.loadFromServer(uiPrefs as Record<string, unknown>);
-                    }
+                    if (me) this.prefs.loadFromServer(me.uiPrefs, me.id);
                 }),
                 map((): true => true),
                 catchError((error: unknown) => of(error)),

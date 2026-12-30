@@ -48,6 +48,7 @@ function gridPrefOf(entry: unknown): DataGridPreference | null {
  * entry field by field and leaves every other entry as it was. A refusal (422) is shown to the person through
  * {@link PREFERENCES_NOTICE}; any other failure is tried again after 5 s, 30 s, then every 2 min, and at once when
  * the browser comes back online or the tab is shown again. On load the server's value wins for every entry it has.
+ * The entries kept here are one person's: another person signing in on this browser begins with their own.
  */
 @Injectable({ providedIn: 'root' })
 export class UserPreferencesService {
@@ -61,6 +62,8 @@ export class UserPreferencesService {
     private readonly STORAGE_KEY = 'coolms_ui_prefs';
     /** The entry that records when each other entry last changed (ms since the epoch), here and on the server. */
     private readonly CHANGED_AT  = '_at';
+    /** Whose entries these are: the account's id, kept here only. */
+    private readonly PERSON      = '_of';
     private readonly SYNC_DELAY  = 2000; // ms
     /** The waits before each try again after a failed send, in ms; the last one repeats. */
     private readonly RETRY_DELAYS = [5_000, 30_000, 120_000];
@@ -282,8 +285,13 @@ export class UserPreferencesService {
      * server has, its value wins over the local one; an entry only this browser has is kept. An entry changed here
      * and not yet sent keeps its local value: it is newer, and on its way. The server's nested `grids` entry gives a
      * grid its own entry only where neither side has one.
+     *
+     * `person` is the account they belong to. What another account left here, and what of theirs still waits to be sent,
+     * is dropped first, also when the server has nothing yet. Entries kept before the account was named are taken as
+     * this person's.
      */
-    loadFromServer(uiPrefs: Record<string, unknown>): void {
+    loadFromServer(uiPrefs: unknown, person?: string): void {
+        if (person !== undefined) this.belongTo(person);
         if (!isObject(uiPrefs) || Object.keys(uiPrefs).length === 0) return;
         const all = this.readLocal();
         const localAt = this.changedAt(all);
@@ -292,7 +300,7 @@ export class UserPreferencesService {
         const newerHere: string[] = [];
         const oldGrids = isObject(uiPrefs['grids']) ? { ...uiPrefs['grids'] } : null;
         for (const [id, value] of Object.entries(uiPrefs)) {
-            if (id === 'grids' || id === this.CHANGED_AT || this.pending.has(id)) continue;
+            if (id === 'grids' || id === this.CHANGED_AT || id === this.PERSON || this.pending.has(id)) continue;
             // Changed here after the server's copy (a change sent too late to arrive before a reload): ours stays,
             // and goes to the server now.
             if ((localAt[id] ?? 0) > (serverAt[id] ?? 0) && id in all) {
@@ -315,6 +323,21 @@ export class UserPreferencesService {
             this.pendingAt(Object.fromEntries(newerHere.map((id) => [id, localAt[id]])));
             this.syncSubject.next();
         }
+    }
+
+    /** Names the account the entries kept here belong to; entries of another account go, sent or not. */
+    private belongTo(person: string): void {
+        const all = this.readLocal();
+        const before = all[this.PERSON];
+        if (before === person) return;
+        if (before === undefined) {
+            this.write({ ...all, [this.PERSON]: person });
+            return;
+        }
+        this.pending.clear();
+        this.cancelRetry();
+        this.failures = 0;
+        this.write({ [this.PERSON]: person });
     }
 
     /** Sends the entries changed since the last send, those only. */

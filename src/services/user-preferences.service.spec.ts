@@ -19,9 +19,9 @@ describe('UserPreferencesService', () => {
     let http: HttpTestingController;
     let told: string[];
 
-    /** An entry set without the `_at` record of when each changed (checked on its own below). */
+    /** An entry set without the records of when each changed and whose they are (checked on their own below). */
     const withoutAt = (entries: Record<string, unknown>): Record<string, unknown> => {
-        const { _at: _ignored, ...rest } = entries;
+        const { _at: _ignored, _of: _whose, ...rest } = entries;
         return rest;
     };
     const local = (): Record<string, unknown> => withoutAt(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
@@ -358,6 +358,48 @@ describe('UserPreferencesService', () => {
             expect(prefs.getPanelState('left')).toEqual({ width: 260, collapsed: true });
             await vi.advanceTimersByTimeAsync(2000);
             expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 500 } } }]);
+        });
+    });
+
+    describe("the entries kept here are one person's", () => {
+        const NEWER = 9_000_000_000_000;
+
+        it("another person begins with their own: nothing of the first is shown to them or sent to their account", async () => {
+            seed({ _of: 'first', terminal: { height: 100 }, page: { nav: { lastRoute: '/vfs?path=/first' } }, _at: { terminal: NEWER, page: NEWER } });
+            build();
+            prefs.loadFromServer({ terminal: { height: 400 } }, 'second');
+
+            expect(prefs.getTerminalHeight()).toBe(400);
+            expect(prefs.getPageState('nav'), "the first person's last page").toBeNull();
+            await new Promise(resolve => setTimeout(resolve, 2100));
+            expect(sent()).toEqual([]);
+        });
+
+        it.each([[{}], [[]], [undefined]])("also when the server keeps nothing for them yet (%j)", nothing => {
+            seed({ _of: 'first', terminal: { height: 100 } });
+            build();
+            prefs.loadFromServer(nothing, 'second');
+            expect(prefs.getTerminalHeight()).toBeNull();
+        });
+
+        it("what the first person changed and was not sent yet is not sent to the second", async () => {
+            build();
+            prefs.loadFromServer({}, 'first');
+            prefs.setTerminalHeight(100);
+            prefs.loadFromServer({}, 'second');
+            await new Promise(resolve => setTimeout(resolve, 2100));
+            expect(sent()).toEqual([]);
+        });
+
+        it("the same person keeps theirs, and so does whoever signs in first after entries were kept without a name", () => {
+            seed({ terminal: { height: 100 } });
+            build();
+            prefs.loadFromServer({}, 'first');
+            expect(prefs.getTerminalHeight(), 'kept without a name').toBe(100);
+            prefs.loadFromServer({}, 'first');
+            expect(prefs.getTerminalHeight(), 'named').toBe(100);
+            prefs.loadFromServer({}, 'second');
+            expect(prefs.getTerminalHeight(), 'another').toBeNull();
         });
     });
 

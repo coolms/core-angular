@@ -60,9 +60,7 @@ export class AuthState {
                 const updated = { ...ctx.getState(), user: me };
                 ctx.setState(updated);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-                if (me.uiPrefs) {
-                    this.prefs.loadFromServer(me.uiPrefs);
-                }
+                this.prefs.loadFromServer(me.uiPrefs, me.id);
             }),
         );
     }

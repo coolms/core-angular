@@ -75,6 +75,12 @@ export class UserPreferencesService {
     private failures = 0;
     /** The one try again scheduled after a failed send, if any. */
     private retryTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Whose changes these are, as far as this page has been told. */
+    private person: string | null = null;
+    /** A session ended or began and nobody has been named since: what changes now waits, whoever makes it. */
+    private unnamed = false;
+    /** Goes up when what waited is dropped: a send of before that fails later is not taken back. */
+    private round = 0;
 
     constructor() {
         // Debounced sync to server -- batches rapid changes (e.g. live resize)
@@ -110,7 +116,7 @@ export class UserPreferencesService {
 
     /** Sends the pending entries with fetch keepalive, which completes after the page is gone; best effort. */
     private flushOnLeave(): void {
-        if (this.pending.size === 0) return;
+        if (this.unnamed || this.pending.size === 0) return;
         const url = this.store.selectSnapshot(AppConfigState.manifest)?.auth?.preferencesUrl;
         const view = this.document.defaultView;
         if (!url || !view || typeof view.fetch !== 'function') return;
@@ -292,6 +298,7 @@ export class UserPreferencesService {
      */
     loadFromServer(uiPrefs: unknown, person?: string): void {
         if (person !== undefined) this.belongTo(person);
+        this.named();
         if (!isObject(uiPrefs) || Object.keys(uiPrefs).length === 0) return;
         const all = this.readLocal();
         const localAt = this.changedAt(all);
@@ -325,8 +332,39 @@ export class UserPreferencesService {
         }
     }
 
+    /**
+     * The session ends, or another begins: nothing is sent until somebody is named, so that it cannot go with the next
+     * person's token. What waits goes when the same person is named again, and is dropped when it is another.
+     */
+    awaitPerson(): void {
+        this.unnamed = true;
+    }
+
+    /** The person is named without their preferences: another tab has signed in. */
+    continueAs(person: string): void {
+        this.belongTo(person);
+        this.named();
+    }
+
+    /** What waited for a name goes now. */
+    private named(): void {
+        if (!this.unnamed) return;
+        this.unnamed = false;
+        if (this.pending.size > 0) this.syncSubject.next();
+    }
+
+    private dropWaiting(): void {
+        this.pending.clear();
+        this.cancelRetry();
+        this.failures = 0;
+        this.round++;
+    }
+
     /** Names the account the entries kept here belong to; entries of another account go, sent or not. */
     private belongTo(person: string): void {
+        // Another tab may have named the entries already; what waits in this one is still the first person's.
+        if (this.person !== null && this.person !== person) this.dropWaiting();
+        this.person = person;
         const all = this.readLocal();
         const before = all[this.PERSON];
         if (before === person) return;
@@ -334,9 +372,7 @@ export class UserPreferencesService {
             this.write({ ...all, [this.PERSON]: person });
             return;
         }
-        this.pending.clear();
-        this.cancelRetry();
-        this.failures = 0;
+        this.dropWaiting();
         this.write({ [this.PERSON]: person });
     }
 
@@ -344,7 +380,7 @@ export class UserPreferencesService {
     private flush(): void {
         // This send carries every pending entry, so a scheduled try again has nothing left of its own.
         this.cancelRetry();
-        if (this.pending.size === 0) return;
+        if (this.unnamed || this.pending.size === 0) return;
         const entries = Object.fromEntries(this.pending);
         this.pending.clear();
         this.syncToServer(entries);
@@ -354,14 +390,15 @@ export class UserPreferencesService {
         const manifest = this.store.selectSnapshot(AppConfigState.manifest);
         const url      = manifest?.auth?.preferencesUrl;
         if (!url) return;
+        const round = this.round;
 
         this.http.patch(url, { uiPrefs: entries }, {
             headers: { 'Content-Type': 'application/merge-patch+json' },
             // Sent on the way, by no one's action.
             context: new HttpContext().set(BACKGROUND_REQUEST, true),
         }).subscribe({
-            next: () => { this.failures = 0; },
-            error: (err: unknown) => this.refused(err, entries),
+            next: () => { if (round === this.round) this.failures = 0; },
+            error: (err: unknown) => { if (round === this.round) this.refused(err, entries); },
         });
     }
 

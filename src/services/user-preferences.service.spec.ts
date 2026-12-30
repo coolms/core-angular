@@ -2,7 +2,13 @@ import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Store } from '@ngxs/store';
+import { Store, provideStore } from '@ngxs/store';
+import { Subject, of } from 'rxjs';
+import { IdentityApiClient } from '../api/identity-api.client';
+import type { UserDto } from '../api/auth.types';
+import { Login, Logout, SetTokens } from '../auth/auth.actions';
+import { AuthState } from '../auth/auth.state';
+import { AppConfigState } from '../state/app-config.state';
 import { PREFERENCES_NOTICE } from './preferences-notice.port';
 import { UserPreferencesService } from './user-preferences.service';
 
@@ -400,6 +406,118 @@ describe('UserPreferencesService', () => {
             expect(prefs.getTerminalHeight(), 'named').toBe(100);
             prefs.loadFromServer({}, 'second');
             expect(prefs.getTerminalHeight(), 'another').toBeNull();
+        });
+
+        it('a send of the first person that fails after the second was named is not taken back', async () => {
+            vi.useFakeTimers();
+            build();
+            prefs.loadFromServer({}, 'first');
+            prefs.setTerminalHeight(100);
+            await vi.advanceTimersByTimeAsync(2000);
+            const late = http.expectOne(URL);
+            prefs.loadFromServer({}, 'second');
+            late.flush(null, { status: 503, statusText: 'Unavailable' });
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent()).toEqual([]);
+        });
+
+        it('another tab has named the entries already: what waits in this one is dropped all the same', async () => {
+            vi.useFakeTimers();
+            build();
+            prefs.loadFromServer({}, 'first');
+            prefs.setTerminalHeight(100);
+            seed({ _of: 'second' });
+            prefs.continueAs('second');
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent()).toEqual([]);
+        });
+    });
+
+    describe('between two sessions', () => {
+        const user = (id: string): UserDto => ({ id, email: `${id}@example.test`, roles: [], uiPrefs: {} }) as unknown as UserDto;
+        let named: Subject<UserDto>;
+        let store: Store;
+
+        /** The real sign-in state over a server that names the person only when `named` says so. */
+        function signedIn(): void {
+            vi.useFakeTimers();
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    provideHttpClient(),
+                    provideHttpClientTesting(),
+                    provideStore([AuthState, AppConfigState]),
+                    { provide: IdentityApiClient, useValue: {
+                        login: () => of({ accessToken: 'a', refreshToken: 'r', expiresAt: '2099-01-01T00:00:00Z' }),
+                        me: () => (named = new Subject<UserDto>()),
+                    } },
+                ],
+            });
+            store = TestBed.inject(Store);
+            vi.spyOn(store, 'selectSnapshot').mockReturnValue({ auth: { preferencesUrl: URL } });
+            prefs = TestBed.inject(UserPreferencesService);
+            http = TestBed.inject(HttpTestingController);
+            signIn('first');
+        }
+
+        function signIn(id: string): void {
+            store.dispatch(new Login('x@example.test', 'x'));
+            named.next(user(id));
+            named.complete();
+        }
+
+        afterEach(() => localStorage.removeItem('coolms_token'));
+
+        it("the wait of the first person that ends between the second's sign-in and their name sends nothing", async () => {
+            signedIn();
+            prefs.setTerminalHeight(100);
+            store.dispatch(new Login('y@example.test', 'x'));
+            await vi.advanceTimersByTimeAsync(600_000);
+            window.dispatchEvent(new Event('online'));
+            const fetched = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+            window.dispatchEvent(new Event('pagehide'));
+            named.next(user('second'));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect([sent(), fetched.mock.calls]).toEqual([[], []]);
+            expect(prefs.getTerminalHeight()).toBeNull();
+        });
+
+        it('what is changed before anybody is named waits, also when the page is left, and never goes to another', async () => {
+            signedIn();
+            store.dispatch(new Login('y@example.test', 'x'));
+            prefs.setTerminalHeight(100);
+            await vi.advanceTimersByTimeAsync(5000);
+            const fetched = vi.spyOn(window, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+            window.dispatchEvent(new Event('pagehide'));
+            named.error(new Error('no answer'));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect([sent(), fetched.mock.calls]).toEqual([[], []]);
+        });
+
+        it('the same person signing in again finds the last change here, and it goes to the server', async () => {
+            signedIn();
+            prefs.setTerminalHeight(100);
+            store.dispatch(new Logout());
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(sent(), 'signed out').toEqual([]);
+            signIn('first');
+            expect(prefs.getTerminalHeight()).toBe(100);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 100 } } }]);
+        });
+
+        it('a token renewed for the same person leaves what waits; one of another person, told by a second tab, drops it', async () => {
+            signedIn();
+            const token = { accessToken: 'b', refreshToken: 's', expiresAt: '2099-01-01T00:00:00Z' };
+            prefs.setTerminalHeight(100);
+            store.dispatch(new SetTokens(token));
+            store.dispatch(new SetTokens({ ...token, user: user('first') }));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(sent()).toEqual([{ uiPrefs: { terminal: { height: 100 } } }]);
+            prefs.setTerminalHeight(200);
+            store.dispatch(new SetTokens({ ...token, user: user('second') }));
+            await vi.advanceTimersByTimeAsync(600_000);
+            expect(sent()).toEqual([]);
         });
     });
 

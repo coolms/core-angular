@@ -107,7 +107,7 @@ describe('a selection of mixed answers', () => {
 
     it('says how many refuse, for one item and for several, with no sentence from the server', () => {
         expect(refusalPhraseOf({ capability: del }, capabilityContext([item('denied')])))
-            .toBe('not allowed');
+            .toBe('You do not have access to do this.');
         expect(refusalPhraseOf({ capability: del }, capabilityContext([item('denied'), item('allowed'), item('denied')])))
             .toBe('not allowed for 2 of 3 selected items');
     });
@@ -127,9 +127,17 @@ describe('a selection of mixed answers', () => {
             .toEqual({ refused: 2, of: 3, reasons: [system, owner] });
     });
 
-    it('still says "not allowed" for a page that publishes the states without the count', () => {
-        expect(refusalPhraseOf({ capability: del }, { _capabilities: { [del]: 'denied' } })).toBe('not allowed');
-        expect(refusalPhraseOf({ capability: 'toString' }, { _capabilityRefusals: {} })).toBe('not allowed');
+    it('an action nobody asked about is not a refused one, where the states are the answers to some actions only', () => {
+        const partial = { _capabilities: { [del]: 'denied' }, _capabilitiesPartial: true };
+        expect(capabilityStateOf({ capability: 'identity.group.member.list' }, partial)).toBeUndefined();
+        expect(capabilityStateOf({ capability: del }, partial)).toBe('denied');
+        expect(capabilityStateOf({ capability: 'identity.group.member.list' }, { _capabilities: { [del]: 'allowed' } }),
+            'a page that gives its rows\' own states leaves nothing out by accident').toBe('denied');
+    });
+
+    it('says that there is no access for a page that publishes the states without the count', () => {
+        expect(refusalPhraseOf({ capability: del }, { _capabilities: { [del]: 'denied' } })).toBe('You do not have access to do this.');
+        expect(refusalPhraseOf({ capability: 'toString' }, { _capabilityRefusals: {} })).toBe('You do not have access to do this.');
     });
 });
 

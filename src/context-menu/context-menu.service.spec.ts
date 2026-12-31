@@ -57,7 +57,7 @@ describe('ContextMenuService capability state', () => {
         expect(chmod.id).toBe('VfsChmod');
         expect(chmod.disabled).toBe(true);
         expect(chmod.locked).toBeUndefined();
-        expect(chmod.refusal).toBe('not allowed');
+        expect(chmod.refusal).toBe('You do not have access to do this.');
     });
 
     it('says on a denied item how many of the selection refuse it', () => {

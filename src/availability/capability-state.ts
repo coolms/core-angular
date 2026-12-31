@@ -20,6 +20,15 @@ export type CapabilityState = 'allowed' | 'elevate' | 'denied';
  */
 export const CAPABILITIES_CONTEXT_KEY = '_capabilities';
 
+/**
+ * Set beside {@link CAPABILITIES_CONTEXT_KEY} when its states are the answers to some actions only, asked one by one:
+ * an action without a state there was not asked about, and is not taken for a refused one.
+ */
+export const CAPABILITIES_PARTIAL_CONTEXT_KEY = '_capabilitiesPartial';
+
+/** What a refused action says when the server gave no reason of its own: the server's words for a plain refusal. */
+export const NO_ACCESS_REASON = 'You do not have access to do this.';
+
 const RANK: Readonly<Record<CapabilityState, number>> = { denied: 0, elevate: 1, allowed: 2 };
 
 function isPlainMap(value: unknown): value is Record<string, unknown> {
@@ -168,7 +177,7 @@ export function capabilityContext(
 /**
  * Why a node naming a `capability` is disabled, in words: the server's sentence when it sent one (for one item, the
  * sentence alone; for several, how many refuse, then the sentence when they all share it). Without a sentence it says
- * how many of several refuse, or only "not allowed": never words of its own about one item.
+ * how many of several refuse, or only that there is no access: never words of its own about one item.
  */
 export function refusalPhraseOf(
     meta: Readonly<Record<string, unknown>>,
@@ -188,10 +197,10 @@ export function refusalPhraseOf(
     const reasons = Array.isArray(refusal?.reasons) ? refusal.reasons.filter(r => typeof r === 'string' && '' !== r) : [];
 
     if (refused <= 0 || of <= 0) {
-        return 'not allowed';
+        return NO_ACCESS_REASON;
     }
     if (1 === of) {
-        return reasons[0] ?? 'not allowed';
+        return reasons[0] ?? NO_ACCESS_REASON;
     }
     const count = `not allowed for ${refused} of ${of} selected items`;
 
@@ -211,6 +220,12 @@ export function capabilityStateOf(
         return undefined;
     }
     const states = context[CAPABILITIES_CONTEXT_KEY];
+    if (!isPlainMap(states) || Object.keys(states).length === 0) {
+        return undefined;
+    }
+    if (context[CAPABILITIES_PARTIAL_CONTEXT_KEY] === true && !Object.prototype.hasOwnProperty.call(states, action)) {
+        return undefined;
+    }
 
-    return isPlainMap(states) && Object.keys(states).length > 0 ? stateIn(states, action) : undefined;
+    return stateIn(states, action);
 }

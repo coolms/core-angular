@@ -9,7 +9,7 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
-## Unreleased
+## 2.0.0-alpha.17 - 2027-01-01
 
 - **The context menu of the lists lives here**: `ContextMenuComponent` and `ContextMenuService`, with `EscCoordinatorService`,
   `KeyboardScopeService` and what says whether an item may be pressed (`capabilityStateOf`, `nodeAvailability`, `firstDisabling`,

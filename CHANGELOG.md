@@ -9,6 +9,13 @@ currently serves. Earlier alphas are deliberately not reconstructed: entries are
 in the same commit as the work they describe, and inventing the ones that
 predate this file would be a worse record than not having them.
 
+## Unreleased
+
+- **The context menu of the lists lives here**: `ContextMenuComponent` and `ContextMenuService`, with `EscCoordinatorService`,
+  `KeyboardScopeService` and what says whether an item may be pressed (`capabilityStateOf`, `nodeAvailability`, `firstDisabling`,
+  `cardinalityRefusal` and their types). They come from `@coolms/ui-angular` as they were, so that an editor can open the same
+  menu and there is one of it.
+
 ## 2.0.0-alpha.16 - 2026-12-31
 
 - **View settings belong to the person, not to the browser**: columns, widths and the page opened last. On a browser that two

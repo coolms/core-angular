@@ -106,3 +106,15 @@ export * from './editor-bars/cms-toolbar-tabs.component';
 export * from './editor-bars/cms-editor-statusbar.component';
 export * from './editor-bars/cms-side-panel.component';
 export * from './editor-bars/side-panel-keeper.service';
+
+// -- The one context menu, and what decides about its items ----------------------
+// Here and not in the UI kit for the same reason: the editors open it too. The
+// kit passes these on under the same names.
+export * from './context-menu/context-menu.component';
+export * from './context-menu/context-menu.service';
+export * from './esc-coordinator/esc-coordinator.service';
+export * from './keyboard-scope/keyboard-scope.service';
+export * from './availability/capability-state';
+export * from './availability/disabled-by';
+export * from './availability/node-availability';
+export * from './availability/selection-cardinality';
